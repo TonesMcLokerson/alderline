@@ -87,6 +87,10 @@ The sample plant is arranged as River Works, then area, then line, then the mach
 
 Open work, overdue work, PM compliance, and parts and labor cost on an asset page add up everything underneath that node. Choose "This node only" to ignore the children. Work orders, the preventive schedule, and the parts list can filter to a node and its children. Admin and Planner can add assets, edit them, and move a branch. Everyone else can look.
 
+### Capital watchlist
+
+The lifecycle page flags an asset from age against design life, repair cost against replacement value, completed break-fix count, and availability over the last 90 days. Planners add a note and a target year. The list exports to CSV and prints. Notes are stored beside the asset. An existing plant with no notes stays that way until someone writes one. The sample note on the roughing stand is only in a fresh or restored sample.
+
 ### PM calendar
 
 Plans already carry a trade. The calendar shows the next due date, using the meter forecast when the plan is set to a meter or to whichever comes first. Filter by trade and by a place in the asset tree. The line under the calendar is estimated hours per trade for the week in view. Assets may also store a trade; older assets without one are left as they are.

@@ -31,6 +31,7 @@ import {
   logDowntime,
   saveChecklistTemplate,
   assignWorkOrder,
+  saveCapitalNote,
   attachChecklist,
   recordChecklist,
   saveAsset,
@@ -86,6 +87,7 @@ function parseDoc(doc: LedgerData | string): LedgerData {
     downtimeEvents: Array.isArray(data.downtimeEvents) ? data.downtimeEvents : [],
     checklistTemplates: Array.isArray(data.checklistTemplates) ? data.checklistTemplates : [],
     checklistRuns: Array.isArray(data.checklistRuns) ? data.checklistRuns : [],
+    capitalNotes: Array.isArray(data.capitalNotes) ? data.capitalNotes : [],
   };
 }
 
@@ -255,6 +257,10 @@ export function writeRetireAsset(id: string) {
 
 export function writeDeleteAsset(id: string) {
   return commit("asset.edit", (data) => deleteAsset(data, id));
+}
+
+export function writeCapitalNote(input: { assetId: string; note: string; targetYear?: number }) {
+  return commit("asset.edit", (data) => saveCapitalNote(data, input));
 }
 
 export function writeAssign(id: string, assignee: string) {

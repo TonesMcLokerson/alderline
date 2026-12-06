@@ -7,6 +7,7 @@ import type {
   PurchaseOrder,
   StockMove,
   Technician,
+  CapitalNote,
   ChecklistRun,
   ChecklistTemplate,
   DowntimeEvent,
@@ -1381,6 +1382,9 @@ export function seed() {
       },
     ] as ChecklistTemplate[],
     checklistRuns: [] as ChecklistRun[],
+    capitalNotes: [
+      { assetId: "rm-03", note: "Stand is the first replacement candidate.", targetYear: 2028 },
+    ] as CapitalNote[],
     nextWo: 18435,
     nextPo: 4419,
     nextSlip: 22,

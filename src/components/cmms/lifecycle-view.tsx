@@ -13,8 +13,13 @@ import {
   thClass,
 } from "@/components/cmms/bits";
 import { conditionTone, lifeTone } from "@/lib/cmms/bands";
-import { money, num, prettyDate, todayISO } from "@/lib/cmms/format";
+import { Button } from "@/components/ui/button";
+import { controlClass } from "@/components/cmms/bits";
+import { watchReasons } from "@/lib/cmms/capital";
+import { addDaysISO, money, num, prettyDate, todayISO } from "@/lib/cmms/format";
+import { downloadCsv, toCsv } from "@/lib/cmms/reports";
 import { ageYears, assetSpend, lifePct, recommendation } from "@/lib/cmms/metrics";
+import { can } from "@/lib/cmms/permissions";
 import { useCmms } from "@/lib/cmms/store";
 import type { Recommendation } from "@/lib/cmms/types";
 import { cn } from "@/lib/utils";
@@ -25,6 +30,11 @@ const RANK: Record<Recommendation, number> = { Replace: 0, "Plan replace": 1, Wa
 export function LifecycleView() {
   const assets = useCmms((s) => s.assets);
   const workOrders = useCmms((s) => s.workOrders);
+  const events = useCmms((s) => s.downtimeEvents);
+  const notes = useCmms((s) => s.capitalNotes);
+  const role = useCmms((s) => s.user?.role);
+  const saveCapitalNote = useCmms((s) => s.saveCapitalNote);
+  const mayEdit = role ? can(role, "asset.edit") : false;
   const [filter, setFilter] = useState<Recommendation | "All">("All");
   const today = todayISO();
 
@@ -40,9 +50,18 @@ export function LifecycleView() {
         age: ageYears(asset.installed, today),
         call: recommendation(asset, today),
         spend: assetSpend(asset.id, workOrders),
+        watch: watchReasons(
+          asset,
+          workOrders,
+          events,
+          `${addDaysISO(today, -90)}T00:00:00Z`,
+          `${today}T23:59:59Z`,
+          today,
+        ),
+        note: notes.find((item) => item.assetId === asset.id),
       }))
       .sort((a, b) => RANK[a.call] - RANK[b.call] || b.life - a.life);
-  }, [assets, workOrders, today]);
+  }, [assets, workOrders, events, notes, today]);
 
   const shown = filter === "All" ? rows : rows.filter((row) => row.call === filter);
   const capital = rows.filter((row) => row.call === "Replace" || row.call === "Plan replace");
@@ -59,7 +78,38 @@ export function LifecycleView() {
       <PageIntro
         kicker="Lifecycle"
         title="What to run, and what to replace"
-        lede="A call from age against design life and the condition index. Replace under 45 condition or past design life. Plan replace under 60 or past 85% of life."
+        lede="Age against design life, repair cost against replacement value, failure count, and availability over 90 days. Planners can note a target year."
+        action={
+          <div className="flex gap-2 print:hidden">
+            <Button
+              variant="secondary"
+              onClick={() =>
+                downloadCsv(
+                  "capital-watchlist.csv",
+                  toCsv(
+                    ["Tag", "Name", "Call", "Failures", "Availability", "Spend", "Replacement", "Note", "Target year"],
+                    shown.map((row) => [
+                      row.asset.tag,
+                      row.asset.name,
+                      row.call,
+                      row.watch.failures,
+                      row.watch.availability == null ? "" : Math.round(row.watch.availability * 100),
+                      Math.round(row.spend),
+                      row.asset.replacementCost,
+                      row.note?.note ?? "",
+                      row.note?.targetYear ?? "",
+                    ]),
+                  ),
+                )
+              }
+            >
+              Export CSV
+            </Button>
+            <Button variant="secondary" onClick={() => window.print()}>
+              Print
+            </Button>
+          </div>
+        }
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
@@ -101,7 +151,10 @@ export function LifecycleView() {
               <th className={cn(thClass, "text-right")}>Condition</th>
               <th className={cn(thClass, "text-right")}>Spend</th>
               <th className={cn(thClass, "text-right")}>Replace</th>
+              <th className={cn(thClass, "text-right")}>Failures</th>
+              <th className={cn(thClass, "text-right")}>Availability</th>
               <th className={cn(thClass, "px-4")}>Call</th>
+              <th className={cn(thClass, "px-4")}>Note</th>
             </tr>
           </thead>
           <tbody>
@@ -133,8 +186,32 @@ export function LifecycleView() {
                 <td className={cn(tdClass, "text-right font-mono tabular-nums")}>
                   {money(row.asset.replacementCost)}
                 </td>
+                <td className={cn(tdClass, "text-right font-mono tabular-nums")}>{row.watch.failures}</td>
+                <td className={cn(tdClass, "text-right font-mono tabular-nums")}>
+                  {row.watch.availability == null ? "—" : `${Math.round(row.watch.availability * 100)}%`}
+                </td>
                 <td className={cn(tdClass, "px-4")}>
                   <RecBadge value={row.call} />
+                </td>
+                <td className={cn(tdClass, "px-4")}>
+                  {mayEdit ? (
+                    <NoteField
+                      note={row.note?.note ?? ""}
+                      year={row.note?.targetYear ? String(row.note.targetYear) : ""}
+                      onSave={(note, year) =>
+                        void saveCapitalNote({
+                          assetId: row.asset.id,
+                          note,
+                          targetYear: Number(year) || undefined,
+                        })
+                      }
+                    />
+                  ) : (
+                    <span className="text-sm text-muted">
+                      {row.note?.note || "—"}
+                      {row.note?.targetYear ? ` · ${row.note.targetYear}` : ""}
+                    </span>
+                  )}
                 </td>
               </tr>
             ))}
@@ -162,7 +239,8 @@ export function LifecycleView() {
               <RecBadge value={row.call} />
             </div>
             <p className="mt-2 text-sm text-muted">
-              {Math.round(row.life)}% of life · condition {row.asset.condition} ·{" "}
+              {Math.round(row.life)}% of life · {row.watch.failures} failures ·{" "}
+              {row.watch.availability == null ? "availability —" : `${Math.round(row.watch.availability * 100)}% up`} ·{" "}
               {money(row.asset.replacementCost)}
             </p>
             <div className="mt-2 flex items-center gap-2">
@@ -178,6 +256,41 @@ export function LifecycleView() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function NoteField({
+  note,
+  year,
+  onSave,
+}: {
+  note: string;
+  year: string;
+  onSave: (note: string, year: string) => void;
+}) {
+  const [text, setText] = useState(note);
+  const [target, setTarget] = useState(year);
+  return (
+    <form
+      className="flex min-w-48 flex-wrap gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(text, target);
+      }}
+    >
+      <input className={controlClass} value={text} aria-label="Capital note" onChange={(e) => setText(e.target.value)} />
+      <input
+        className={cn(controlClass, "w-24")}
+        inputMode="numeric"
+        value={target}
+        aria-label="Target year"
+        placeholder="Year"
+        onChange={(e) => setTarget(e.target.value)}
+      />
+      <Button type="submit" variant="secondary" size="sm">
+        Save
+      </Button>
+    </form>
   );
 }
 
