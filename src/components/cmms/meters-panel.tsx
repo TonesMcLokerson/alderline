@@ -15,9 +15,11 @@ const TRIGGERS: { id: PmTrigger; label: string }[] = [
 ];
 
 export function MetersPanel({ assetId }: { assetId: string }) {
-  const meters = useCmms((s) => s.meters.filter((meter) => meter.assetId === assetId));
+  const allMeters = useCmms((s) => s.meters);
   const readings = useCmms((s) => s.meterReadings);
-  const plans = useCmms((s) => s.plans.filter((plan) => plan.assetId === assetId));
+  const allPlans = useCmms((s) => s.plans);
+  const meters = allMeters.filter((meter) => meter.assetId === assetId);
+  const plans = allPlans.filter((plan) => plan.assetId === assetId);
   const role = useCmms((s) => s.user?.role);
   const saveMeter = useCmms((s) => s.saveMeter);
   const recordReading = useCmms((s) => s.recordReading);
