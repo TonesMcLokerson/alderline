@@ -4,6 +4,7 @@ import type {
   AssetInput,
   AssetStatus,
   CloseWoInput,
+  FailureCodeKind,
   CreateWoInput,
   PartInput,
   PoLineInput,
@@ -81,6 +82,20 @@ export const deleteAssetOnLedger = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { writeDeleteAsset } = await server();
     return writeDeleteAsset(data.id);
+  });
+
+export const saveFailureCodeOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { id?: string; kind: FailureCodeKind; code: string; label: string }) => input)
+  .handler(async ({ data }) => {
+    const { writeSaveFailureCode } = await server();
+    return writeSaveFailureCode(data);
+  });
+
+export const setFailureCodeActiveOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { id: string; active: boolean }) => input)
+  .handler(async ({ data }) => {
+    const { writeFailureCodeActive } = await server();
+    return writeFailureCodeActive(data.id, data.active);
   });
 
 export const setAssetStatusOnLedger = createServerFn({ method: "POST" })

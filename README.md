@@ -87,6 +87,12 @@ The sample plant is arranged as River Works, then area, then line, then the mach
 
 Open work, overdue work, PM compliance, and parts and labor cost on an asset page add up everything underneath that node. Choose "This node only" to ignore the children. Work orders, the preventive schedule, and the parts list can filter to a node and its children. Admin and Planner can add assets, edit them, and move a branch. Everyone else can look.
 
+### Reports
+
+Closing a break-fix order asks for a problem, a cause, and a remedy, plus the labor hours, downtime hours, and parts cost that were already on the form. Admin and Planner edit those three code lists. Technician, storeroom, and read-only can open Reports but cannot change the lists. The server rejects a code change from anyone else.
+
+A closed break-fix order that has no codes, including orders closed before this change, shows up as Uncoded. MTBF is the hours in the date range minus recorded downtime, divided by the number of closed break-fix orders. MTTR is the average of those downtime hours. Cost by location uses the asset tree: a node includes the orders on its children. Received purchase orders are summed by vendor.
+
 ### Before real plant data
 
 The URL is on the internet, but the ledger itself now requires a password. Still treat the first deploy carefully: set the admin variables first, then add the real crew, and do not share the admin password. Session cookies are httpOnly. Set `ALDERLINE_SESSION_SECRET` or the server will refuse to start on Vercel.
@@ -104,6 +110,7 @@ The URL is on the internet, but the ledger itself now requires a password. Still
 | `/purchasing`     | Purchase orders                                                                                      |
 | `/purchasing/$id` | One order: issue, print, receive onto the shelf                                                      |
 | `/schedule`       | Preventive plans. Release turns a plan into an order                                                 |
+| `/reports`        | Failure codes, MTBF and MTTR, cost by location, and PM compliance                                    |
 | `/lifecycle`      | Capital watchlist                                                                                    |
 
 ## Stack

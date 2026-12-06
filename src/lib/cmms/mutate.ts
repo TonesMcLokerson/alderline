@@ -1,10 +1,12 @@
 import { addDaysISO, isOpenStatus, todayISO } from "@/lib/cmms/format";
 import { isAssetLevel, migrateAssets, parentWouldCycle } from "@/lib/cmms/hierarchy";
+import { defaultFailureCodes } from "@/lib/cmms/reports";
 import { isLowStock, reorderBuyQty, statusAfterReceive, whole } from "@/lib/cmms/inventory";
 import { seed } from "@/lib/cmms/seed";
 import type {
   AssetStatus,
   CloseWoInput,
+  FailureCodeKind,
   CreateWoInput,
   AssetInput,
   Part,
@@ -33,6 +35,11 @@ function fail<T>(data: LedgerData, error: string): Mutation<T> {
   return { error, data, value: null as T };
 }
 
+function activeCode(data: LedgerData, id: string | undefined, kind: FailureCodeKind) {
+  if (!id) return false;
+  return data.failureCodes.some((code) => code.id === id && code.kind === kind && code.active);
+}
+
 function downStatus(priority: Priority): AssetStatus {
   return priority === "emergency" ? "down" : "degraded";
 }
@@ -55,6 +62,7 @@ export function emptyLedger(): LedgerData {
     parts: [],
     stockMoves: [],
     purchaseOrders: [],
+    failureCodes: defaultFailureCodes(),
     nextWo: 1,
     nextPo: 1,
     nextSlip: 1,
@@ -84,6 +92,10 @@ export function ledgerFromUnknown(raw: unknown): LedgerData | null {
     parts: Array.isArray(data.parts) ? data.parts : fresh.parts,
     stockMoves: Array.isArray(data.stockMoves) ? data.stockMoves : fresh.stockMoves,
     purchaseOrders: Array.isArray(data.purchaseOrders) ? data.purchaseOrders : fresh.purchaseOrders,
+    failureCodes:
+      Array.isArray(data.failureCodes) && data.failureCodes.length > 0
+        ? data.failureCodes
+        : fresh.failureCodes,
     nextWo: typeof data.nextWo === "number" ? data.nextWo : fresh.nextWo,
     nextPo: typeof data.nextPo === "number" ? data.nextPo : fresh.nextPo,
     nextSlip: typeof data.nextSlip === "number" ? data.nextSlip : fresh.nextSlip,
@@ -151,6 +163,15 @@ export function completeWorkOrder(
 ): Mutation<null> {
   const wo = data.workOrders.find((item) => item.id === id);
   if (!wo) return fail(data, "Work order not found.");
+  if (wo.type === "corrective") {
+    if (
+      !activeCode(data, close.problemCode, "problem") ||
+      !activeCode(data, close.causeCode, "cause") ||
+      !activeCode(data, close.remedyCode, "remedy")
+    ) {
+      return fail(data, "Break-fix close-out needs a problem, a cause, and a remedy.");
+    }
+  }
   const today = todayISO();
   return ok(
     {
@@ -165,6 +186,9 @@ export function completeWorkOrder(
               downtimeHours: close.downtimeHours,
               partsCost: close.partsCost,
               notes: close.notes.trim(),
+              problemCode: close.problemCode || undefined,
+              causeCode: close.causeCode || undefined,
+              remedyCode: close.remedyCode || undefined,
             }
           : item,
       ),
@@ -809,6 +833,52 @@ export function deleteAsset(data: LedgerData, id: string): Mutation<null> {
         ...part,
         assetIds: part.assetIds.filter((assetId) => assetId !== id),
       })),
+    },
+    null,
+  );
+}
+
+export function saveFailureCode(
+  data: LedgerData,
+  input: { id?: string; kind: FailureCodeKind; code: string; label: string },
+): Mutation<string> {
+  const code = input.code.trim().toUpperCase();
+  const label = input.label.trim();
+  if (code.length < 2) return fail(data, "Give the code at least two letters.");
+  if (label.length < 2) return fail(data, "Give the code a name.");
+  const id = input.id?.trim() || `code-${input.kind}-${code.toLowerCase()}`;
+  if (
+    data.failureCodes.some(
+      (item) => item.kind === input.kind && item.code === code && item.id !== id,
+    )
+  ) {
+    return fail(data, "That code is already on this list.");
+  }
+  const existing = data.failureCodes.find((item) => item.id === id);
+  const next = { id, kind: input.kind, code, label, active: existing?.active ?? true };
+  return ok(
+    {
+      ...data,
+      failureCodes: existing
+        ? data.failureCodes.map((item) => (item.id === id ? next : item))
+        : [...data.failureCodes, next],
+    },
+    id,
+  );
+}
+
+export function setFailureCodeActive(
+  data: LedgerData,
+  id: string,
+  active: boolean,
+): Mutation<null> {
+  if (!data.failureCodes.some((item) => item.id === id)) {
+    return fail(data, "That code is not on the list.");
+  }
+  return ok(
+    {
+      ...data,
+      failureCodes: data.failureCodes.map((item) => (item.id === id ? { ...item, active } : item)),
     },
     null,
   );

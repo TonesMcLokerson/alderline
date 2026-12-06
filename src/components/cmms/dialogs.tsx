@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { addDaysISO, todayISO } from "@/lib/cmms/format";
 import { flattenTree } from "@/lib/cmms/hierarchy";
 import { useCmms } from "@/lib/cmms/store";
-import { FAILURE_CODES, type Priority, type WoType } from "@/lib/cmms/types";
+import { FAILURE_CODES, type FailureCode, type Priority, type WoType } from "@/lib/cmms/types";
 
 export function ComposerDialog() {
   const composer = useCmms((s) => s.composer);
@@ -232,12 +232,21 @@ export function CompleteDialog() {
   const assets = useCmms((s) => s.assets);
   const wo = workOrders.find((w) => w.id === completingId);
   const asset = assets.find((a) => a.id === wo?.assetId);
+  const failureCodes = useCmms((s) => s.failureCodes);
 
   const [labor, setLabor] = useState("0");
   const [down, setDown] = useState("0");
   const [parts, setParts] = useState("0");
   const [notes, setNotes] = useState("");
   const [returnToService, setReturnToService] = useState(true);
+  const [problemCode, setProblemCode] = useState("");
+  const [causeCode, setCauseCode] = useState("");
+  const [remedyCode, setRemedyCode] = useState("");
+  const [error, setError] = useState("");
+
+  const problems = failureCodes.filter((code) => code.kind === "problem" && code.active);
+  const causes = failureCodes.filter((code) => code.kind === "cause" && code.active);
+  const remedies = failureCodes.filter((code) => code.kind === "remedy" && code.active);
 
   useEffect(() => {
     if (!wo) return;
@@ -246,19 +255,33 @@ export function CompleteDialog() {
     setParts(String(wo.partsCost || ""));
     setNotes(wo.notes);
     setReturnToService(asset?.status === "down" || asset?.status === "degraded");
-  }, [wo, asset?.status]);
+    const reported = failureCodes.find(
+      (code) => code.kind === "problem" && code.code === wo.failureCode,
+    );
+    setProblemCode(wo.problemCode ?? reported?.id ?? "");
+    setCauseCode(wo.causeCode ?? "");
+    setRemedyCode(wo.remedyCode ?? "");
+    setError("");
+  }, [wo, asset?.status, failureCodes]);
 
   if (!wo) return null;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!wo) return;
+    if (wo.type === "corrective" && (!problemCode || !causeCode || !remedyCode)) {
+      setError("Choose a problem, a cause, and a remedy.");
+      return;
+    }
     await complete(wo.id, {
       laborHours: Math.max(0, Number(labor) || 0),
       downtimeHours: Math.max(0, Number(down) || 0),
       partsCost: Math.max(0, Number(parts) || 0),
       notes,
       returnToService,
+      problemCode: wo.type === "corrective" ? problemCode : undefined,
+      causeCode: wo.type === "corrective" ? causeCode : undefined,
+      remedyCode: wo.type === "corrective" ? remedyCode : undefined,
     });
     toast(`Closed ${wo.number}`);
   }
@@ -312,6 +335,23 @@ export function CompleteDialog() {
             />
           </label>
         </div>
+        {wo.type === "corrective" ? (
+          <div className="grid gap-3">
+            <CodeSelect
+              label="Problem"
+              value={problemCode}
+              onChange={setProblemCode}
+              options={problems}
+            />
+            <CodeSelect label="Cause" value={causeCode} onChange={setCauseCode} options={causes} />
+            <CodeSelect
+              label="Remedy"
+              value={remedyCode}
+              onChange={setRemedyCode}
+              options={remedies}
+            />
+          </div>
+        ) : null}
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Close-out note</span>
           <textarea
@@ -328,7 +368,38 @@ export function CompleteDialog() {
           />
           <span>Return {asset?.tag ?? "asset"} to running</span>
         </label>
+        {error ? (
+          <p className="text-sm text-danger" role="alert">
+            {error}
+          </p>
+        ) : null}
       </form>
     </Modal>
+  );
+}
+
+function CodeSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: FailureCode[];
+}) {
+  return (
+    <label className="grid gap-1.5 text-sm">
+      <span className="font-medium">{label}</span>
+      <select className={controlClass} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Choose</option>
+        {options.map((code) => (
+          <option key={code.id} value={code.id}>
+            {code.code} · {code.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

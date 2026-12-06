@@ -1,5 +1,6 @@
 import { addDaysISO, todayISO } from "@/lib/cmms/format";
 import { nestSampleAssets } from "@/lib/cmms/hierarchy";
+import { defaultFailureCodes } from "@/lib/cmms/reports";
 import type {
   Part,
   PmPlan,
@@ -11,6 +12,49 @@ import type {
 
 function iso(offset: number) {
   return addDaysISO(todayISO(), offset);
+}
+
+function closedOrder(
+  day: (offset: number) => string,
+  input: {
+    id: string;
+    number: string;
+    assetId: string;
+    title: string;
+    daysAgo: number;
+    laborHours: number;
+    downtimeHours: number;
+    partsCost: number;
+    type?: WorkOrder["type"];
+    dueOffset?: number;
+    problemCode?: string;
+    causeCode?: string;
+    remedyCode?: string;
+  },
+): WorkOrder {
+  const completedAt = day(-input.daysAgo);
+  return {
+    id: input.id,
+    number: input.number,
+    assetId: input.assetId,
+    type: input.type ?? "corrective",
+    status: "completed",
+    priority: "medium",
+    title: input.title,
+    description: input.title,
+    reportedBy: "Planner",
+    assignee: "Mara Ellison",
+    openedAt: day(-input.daysAgo - 1),
+    dueAt: day(-input.daysAgo + (input.dueOffset ?? 0)),
+    completedAt,
+    laborHours: input.laborHours,
+    downtimeHours: input.downtimeHours,
+    partsCost: input.partsCost,
+    notes: "",
+    problemCode: input.problemCode,
+    causeCode: input.causeCode,
+    remedyCode: input.remedyCode,
+  };
 }
 
 export function seed() {
@@ -654,6 +698,9 @@ export function seed() {
       downtimeHours: 3.5,
       partsCost: 210,
       notes: "Channel 2 was the fault. Spare tagged in the crib.",
+      problemCode: "p-ctl",
+      causeCode: "c-con",
+      remedyCode: "r-rep",
     },
     {
       id: "wo-18402",
@@ -693,6 +740,9 @@ export function seed() {
       downtimeHours: 9,
       partsCost: 2400,
       notes: "Bushings were oval. Added to the annual list.",
+      problemCode: "p-wer",
+      causeCode: "c-wer",
+      remedyCode: "r-rep",
     },
     {
       id: "wo-18388",
@@ -753,6 +803,9 @@ export function seed() {
       partsCost: 640,
       partsUsed: [{ id: "use-18", partId: "p-seal", qty: 1, unitCost: 640 }],
       notes: "",
+      problemCode: "p-seal",
+      causeCode: "c-wer",
+      remedyCode: "r-rep",
     },
     {
       id: "wo-18355",
@@ -773,6 +826,9 @@ export function seed() {
       downtimeHours: 6,
       partsCost: 310,
       notes: "Still noisy at creep speed.",
+      problemCode: "p-wer",
+      causeCode: "c-ovr",
+      remedyCode: "r-rpr",
     },
     {
       id: "wo-18348",
@@ -793,6 +849,9 @@ export function seed() {
       downtimeHours: 2.5,
       partsCost: 90,
       notes: "",
+      problemCode: "p-ctl",
+      causeCode: "c-con",
+      remedyCode: "r-cln",
     },
     {
       id: "wo-18340",
@@ -814,6 +873,194 @@ export function seed() {
       partsCost: 120,
       notes: "",
     },
+    closedOrder(iso, {
+      id: "wo-18210",
+      number: "WO-18210",
+      assetId: "rm-03",
+      title: "Work-roll bearing ran dry",
+      daysAgo: 150,
+      laborHours: 6,
+      downtimeHours: 8,
+      partsCost: 1860,
+      problemCode: "p-brg",
+      causeCode: "c-lub",
+      remedyCode: "r-rep",
+    }),
+    closedOrder(iso, {
+      id: "wo-18220",
+      number: "WO-18220",
+      assetId: "rm-03",
+      title: "Coupling-end bearing noise",
+      daysAgo: 90,
+      laborHours: 4,
+      downtimeHours: 5,
+      partsCost: 420,
+      problemCode: "p-brg",
+      causeCode: "c-lub",
+      remedyCode: "r-rep",
+    }),
+    closedOrder(iso, {
+      id: "wo-18230",
+      number: "WO-18230",
+      assetId: "rm-03",
+      title: "Stand lined up after a roll change",
+      daysAgo: 40,
+      laborHours: 3,
+      downtimeHours: 3,
+      partsCost: 80,
+      problemCode: "p-msc",
+      causeCode: "c-ope",
+      remedyCode: "r-adj",
+    }),
+    closedOrder(iso, {
+      id: "wo-18240",
+      number: "WO-18240",
+      assetId: "ef-01",
+      title: "Regulator card fault",
+      daysAgo: 120,
+      laborHours: 5,
+      downtimeHours: 6,
+      partsCost: 800,
+      problemCode: "p-elc",
+      causeCode: "c-con",
+      remedyCode: "r-rep",
+    }),
+    closedOrder(iso, {
+      id: "wo-18250",
+      number: "WO-18250",
+      assetId: "ef-01",
+      title: "Roof seal smoke",
+      daysAgo: 70,
+      laborHours: 4,
+      downtimeHours: 4,
+      partsCost: 260,
+      problemCode: "p-seal",
+      causeCode: "c-wer",
+      remedyCode: "r-rep",
+    }),
+    closedOrder(iso, {
+      id: "wo-18205",
+      number: "WO-18205",
+      assetId: "fl-08",
+      title: "Mast chain slack",
+      daysAgo: 20,
+      laborHours: 2,
+      downtimeHours: 1,
+      partsCost: 0,
+    }),
+    closedOrder(iso, {
+      id: "wo-18260",
+      number: "WO-18260",
+      assetId: "pk-04",
+      title: "Squeeze-roll wear",
+      daysAgo: 100,
+      laborHours: 7,
+      downtimeHours: 7,
+      partsCost: 540,
+      problemCode: "p-wer",
+      causeCode: "c-wer",
+      remedyCode: "r-rep",
+    }),
+    closedOrder(iso, {
+      id: "wo-18270",
+      number: "WO-18270",
+      assetId: "ac-01",
+      title: "Starter contactor welded",
+      daysAgo: 130,
+      laborHours: 3,
+      downtimeHours: 2,
+      partsCost: 190,
+      problemCode: "p-elc",
+      causeCode: "c-ovr",
+      remedyCode: "r-rep",
+    }),
+    closedOrder(iso, {
+      id: "wo-18280",
+      number: "WO-18280",
+      assetId: "lf-02",
+      title: "Mast would not hold",
+      daysAgo: 110,
+      laborHours: 5,
+      downtimeHours: 4,
+      partsCost: 310,
+      problemCode: "p-elc",
+      causeCode: "c-lub",
+      remedyCode: "r-rpr",
+    }),
+    closedOrder(iso, {
+      id: "wo-18290",
+      number: "WO-18290",
+      assetId: "cm-12",
+      title: "Rail lip worn through",
+      daysAgo: 160,
+      laborHours: 8,
+      downtimeHours: 6,
+      partsCost: 220,
+      problemCode: "p-wer",
+      causeCode: "c-wer",
+      remedyCode: "r-rpr",
+    }),
+    closedOrder(iso, {
+      id: "wo-18301",
+      number: "WO-18301",
+      assetId: "gl-02",
+      title: "Pot skimmed late",
+      daysAgo: 85,
+      laborHours: 2,
+      downtimeHours: 1,
+      partsCost: 0,
+      problemCode: "p-wer",
+      causeCode: "c-ope",
+      remedyCode: "r-cln",
+    }),
+    closedOrder(iso, {
+      id: "wo-18312",
+      number: "WO-18312",
+      assetId: "rm-03",
+      type: "preventive",
+      title: "Stand lubrication route",
+      daysAgo: 100,
+      dueOffset: 0,
+      laborHours: 2,
+      downtimeHours: 0,
+      partsCost: 40,
+    }),
+    closedOrder(iso, {
+      id: "wo-18314",
+      number: "WO-18314",
+      assetId: "ef-01",
+      type: "preventive",
+      title: "Delta-T check ran late",
+      daysAgo: 80,
+      dueOffset: -6,
+      laborHours: 3,
+      downtimeHours: 0,
+      partsCost: 0,
+    }),
+    closedOrder(iso, {
+      id: "wo-18316",
+      number: "WO-18316",
+      assetId: "ac-01",
+      type: "preventive",
+      title: "Oil sample on time",
+      daysAgo: 45,
+      dueOffset: 2,
+      laborHours: 1,
+      downtimeHours: 0,
+      partsCost: 86,
+    }),
+    closedOrder(iso, {
+      id: "wo-18318",
+      number: "WO-18318",
+      assetId: "pk-04",
+      type: "preventive",
+      title: "Acid survey after the seal job",
+      daysAgo: 15,
+      dueOffset: -4,
+      laborHours: 2.5,
+      downtimeHours: 0,
+      partsCost: 0,
+    }),
   ];
 
   const parts: Part[] = [
@@ -1017,6 +1264,30 @@ export function seed() {
       notes: "Compressor oil for the utilities crib.",
       lines: [{ id: "pol-oil", partId: "p-oil", qtyOrdered: 8, qtyReceived: 8, unitCost: 86 }],
     },
+    {
+      id: "po-4360",
+      number: "PO-4360",
+      vendor: "Motion Industries",
+      status: "received",
+      createdAt: iso(-90),
+      issuedAt: iso(-90),
+      notes: "Bearing for the earlier roll-stand failure.",
+      lines: [
+        { id: "pol-brg-old", partId: "p-brg", qtyOrdered: 1, qtyReceived: 1, unitCost: 1860 },
+      ],
+    },
+    {
+      id: "po-4340",
+      number: "PO-4340",
+      vendor: "Bridon",
+      status: "received",
+      createdAt: iso(-120),
+      issuedAt: iso(-120),
+      notes: "Hoist rope received and put in the crane crib.",
+      lines: [
+        { id: "pol-rope-old", partId: "p-rope", qtyOrdered: 1, qtyReceived: 1, unitCost: 420 },
+      ],
+    },
   ];
 
   const stockMoves: StockMove[] = [
@@ -1064,6 +1335,7 @@ export function seed() {
     parts,
     stockMoves,
     purchaseOrders,
+    failureCodes: defaultFailureCodes(),
     nextWo: 18435,
     nextPo: 4419,
     nextSlip: 22,

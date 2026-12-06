@@ -1,6 +1,7 @@
 import { withTransaction, type Sql } from "@/lib/db";
 import { todayISO } from "@/lib/cmms/format";
 import { migrateAssets } from "@/lib/cmms/hierarchy";
+import { defaultFailureCodes } from "@/lib/cmms/reports";
 import { assertLedgerAccess, type SessionUser } from "@/lib/cmms/ledger-access.server";
 import { can, canTouchAssignee, type LedgerAction } from "@/lib/cmms/permissions";
 import {
@@ -22,6 +23,8 @@ import {
   retireAsset,
   deleteAsset,
   restoreSample,
+  saveFailureCode,
+  setFailureCodeActive,
   saveAsset,
   moveAsset,
   returnPart,
@@ -38,6 +41,7 @@ import type {
   AssetInput,
   AssetStatus,
   CloseWoInput,
+  FailureCodeKind,
   CreateWoInput,
   PartInput,
   PoLineInput,
@@ -58,7 +62,14 @@ type Row = {
 
 function parseDoc(doc: LedgerData | string): LedgerData {
   const data = (typeof doc === "string" ? JSON.parse(doc) : doc) as LedgerData;
-  return { ...data, assets: migrateAssets(data.assets ?? []) };
+  return {
+    ...data,
+    assets: migrateAssets(data.assets ?? []),
+    failureCodes:
+      Array.isArray(data.failureCodes) && data.failureCodes.length > 0
+        ? data.failureCodes
+        : defaultFailureCodes(),
+  };
 }
 
 function toSnapshot(row: Row): LedgerSnapshot {
@@ -227,6 +238,19 @@ export function writeRetireAsset(id: string) {
 
 export function writeDeleteAsset(id: string) {
   return commit("asset.edit", (data) => deleteAsset(data, id));
+}
+
+export function writeSaveFailureCode(input: {
+  id?: string;
+  kind: FailureCodeKind;
+  code: string;
+  label: string;
+}) {
+  return commit("codes.edit", (data) => saveFailureCode(data, input));
+}
+
+export function writeFailureCodeActive(id: string, active: boolean) {
+  return commit("codes.edit", (data) => setFailureCodeActive(data, id, active));
 }
 
 export function writeAssetStatus(id: string, status: AssetStatus) {
