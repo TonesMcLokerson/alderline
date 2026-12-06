@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AssetsRouteImport } from './routes/assets'
+import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as DispatchRouteImport } from './routes/dispatch'
 import { Route as LifecycleRouteImport } from './routes/lifecycle'
 import { Route as PartsRouteImport } from './routes/parts'
@@ -31,6 +32,11 @@ const IndexRoute = IndexRouteImport.update({
 const AssetsRoute = AssetsRouteImport.update({
   id: '/assets',
   path: '/assets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CalendarRoute = CalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DispatchRoute = DispatchRouteImport.update({
@@ -92,6 +98,7 @@ const PurchasingPoIdRoute = PurchasingPoIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
+  '/calendar': typeof CalendarRoute
   '/dispatch': typeof DispatchRoute
   '/lifecycle': typeof LifecycleRoute
   '/parts': typeof PartsRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
+  '/calendar': typeof CalendarRoute
   '/dispatch': typeof DispatchRoute
   '/lifecycle': typeof LifecycleRoute
   '/parts': typeof PartsRoute
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
+  '/calendar': typeof CalendarRoute
   '/dispatch': typeof DispatchRoute
   '/lifecycle': typeof LifecycleRoute
   '/parts': typeof PartsRoute
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/assets'
+    | '/calendar'
     | '/dispatch'
     | '/lifecycle'
     | '/parts'
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/assets'
+    | '/calendar'
     | '/dispatch'
     | '/lifecycle'
     | '/parts'
@@ -170,6 +181,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/assets'
+    | '/calendar'
     | '/dispatch'
     | '/lifecycle'
     | '/parts'
@@ -186,6 +198,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AssetsRoute: typeof AssetsRoute
+  CalendarRoute: typeof CalendarRoute
   DispatchRoute: typeof DispatchRoute
   LifecycleRoute: typeof LifecycleRoute
   PartsRoute: typeof PartsRoute
@@ -213,6 +226,13 @@ declare module '@tanstack/react-router' {
       path: '/assets'
       fullPath: '/assets'
       preLoaderRoute: typeof AssetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calendar': {
+      id: '/calendar'
+      path: '/calendar'
+      fullPath: '/calendar'
+      preLoaderRoute: typeof CalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dispatch': {
@@ -298,6 +318,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AssetsRoute: AssetsRoute,
+  CalendarRoute: CalendarRoute,
   DispatchRoute: DispatchRoute,
   LifecycleRoute: LifecycleRoute,
   PartsRoute: PartsRoute,

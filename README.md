@@ -87,6 +87,10 @@ The sample plant is arranged as River Works, then area, then line, then the mach
 
 Open work, overdue work, PM compliance, and parts and labor cost on an asset page add up everything underneath that node. Choose "This node only" to ignore the children. Work orders, the preventive schedule, and the parts list can filter to a node and its children. Admin and Planner can add assets, edit them, and move a branch. Everyone else can look.
 
+### PM calendar
+
+Plans already carry a trade. The calendar shows the next due date, using the meter forecast when the plan is set to a meter or to whichever comes first. Filter by trade and by a place in the asset tree. The line under the calendar is estimated hours per trade for the week in view. Assets may also store a trade; older assets without one are left as they are.
+
 ### Dispatch
 
 The dispatch board shows one shift: who is on it, how many open orders each person has, and the unassigned backlog by priority. Planners assign from that list. A technician opens the same page and sees only their own open work. Assigning is checked on the server.
@@ -127,6 +131,7 @@ The URL is on the internet, but the ledger itself now requires a password. Still
 | `/purchasing`     | Purchase orders                                                                                      |
 | `/purchasing/$id` | One order: issue, print, receive onto the shelf                                                      |
 | `/schedule`       | Preventive plans. Release turns a plan into an order                                                 |
+| `/calendar`       | Month and week of upcoming PMs by trade, including meter forecasts                                   |
 | `/reports`        | Failure codes, MTBF and MTTR, cost by location, and PM compliance                                    |
 | `/lifecycle`      | Capital watchlist                                                                                    |
 
