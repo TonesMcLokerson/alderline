@@ -58,6 +58,16 @@ export type WoPartLine = {
   unitCost: number;
 };
 
+export type FailureCodeKind = "problem" | "cause" | "remedy";
+
+export type FailureCode = {
+  id: string;
+  kind: FailureCodeKind;
+  code: string;
+  label: string;
+  active: boolean;
+};
+
 export type WorkOrder = {
   id: string;
   number: string;
@@ -81,6 +91,10 @@ export type WorkOrder = {
   partsUsed?: WoPartLine[];
   notes: string;
   completedBy?: string;
+  /** Set when a break-fix order is closed. Missing on older closures, which count as uncoded. */
+  problemCode?: string;
+  causeCode?: string;
+  remedyCode?: string;
 };
 
 export type Part = {
@@ -198,6 +212,9 @@ export type CloseWoInput = {
   partsCost: number;
   notes: string;
   returnToService: boolean;
+  problemCode?: string;
+  causeCode?: string;
+  remedyCode?: string;
 };
 
 export const FAILURE_CODES = [

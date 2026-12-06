@@ -18,6 +18,8 @@ import {
   releasePlanOnLedger,
   removeDraftLineOnLedger,
   restoreLedger,
+  saveFailureCodeOnLedger,
+  setFailureCodeActiveOnLedger,
   returnPartOnLedger,
   savePartOnLedger,
   deleteAssetOnLedger,
@@ -36,6 +38,7 @@ import type {
   AssetInput,
   AssetStatus,
   CloseWoInput,
+  FailureCodeKind,
   Composer,
   CreateWoInput,
   PartInput,
@@ -79,6 +82,13 @@ type CmmsState = LedgerData & {
   moveAsset: (id: string, parentId: string | null) => Promise<string | null>;
   retireAsset: (id: string) => Promise<string | null>;
   deleteAsset: (id: string) => Promise<string | null>;
+  saveFailureCode: (input: {
+    id?: string;
+    kind: FailureCodeKind;
+    code: string;
+    label: string;
+  }) => Promise<string | null>;
+  setFailureCodeActive: (id: string, active: boolean) => Promise<string | null>;
   setCondition: (id: string, condition: number) => Promise<void>;
   logRuntime: (id: string, hours: number) => Promise<void>;
   releasePlan: (planId: string) => Promise<string | null>;
@@ -289,6 +299,16 @@ export const useCmms = create<CmmsState>()((set, get) => ({
   },
   deleteAsset: async (id) => {
     const result = await tracked(() => deleteAssetOnLedger({ data: { id } }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  saveFailureCode: async (input) => {
+    const result = await tracked(() => saveFailureCodeOnLedger({ data: input }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  setFailureCodeActive: async (id, active) => {
+    const result = await tracked(() => setFailureCodeActiveOnLedger({ data: { id, active } }));
     set(applySnapshot(result.snapshot));
     return result.error;
   },

@@ -1,5 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
+  BarChart3,
   CalendarClock,
   Factory,
   Gauge,
@@ -26,6 +27,7 @@ const NAV = [
   { to: "/parts", label: "Parts", icon: Package },
   { to: "/purchasing", label: "Purchasing", icon: ScrollText },
   { to: "/schedule", label: "Schedule", icon: CalendarClock },
+  { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/lifecycle", label: "Lifecycle", icon: Gauge },
 ] as const;
 
