@@ -1,5 +1,6 @@
 import { addDaysISO, isOpenStatus, todayISO } from "@/lib/cmms/format";
 import { isAssetLevel, migrateAssets, parentWouldCycle } from "@/lib/cmms/hierarchy";
+import { readingOrderError } from "@/lib/cmms/meters";
 import { defaultFailureCodes } from "@/lib/cmms/reports";
 import { isLowStock, reorderBuyQty, statusAfterReceive, whole } from "@/lib/cmms/inventory";
 import { seed } from "@/lib/cmms/seed";
@@ -7,6 +8,8 @@ import type {
   AssetStatus,
   CloseWoInput,
   FailureCodeKind,
+  MeterUnit,
+  PmTrigger,
   CreateWoInput,
   AssetInput,
   Part,
@@ -63,6 +66,8 @@ export function emptyLedger(): LedgerData {
     stockMoves: [],
     purchaseOrders: [],
     failureCodes: defaultFailureCodes(),
+    meters: [],
+    meterReadings: [],
     nextWo: 1,
     nextPo: 1,
     nextSlip: 1,
@@ -96,6 +101,8 @@ export function ledgerFromUnknown(raw: unknown): LedgerData | null {
       Array.isArray(data.failureCodes) && data.failureCodes.length > 0
         ? data.failureCodes
         : fresh.failureCodes,
+    meters: Array.isArray(data.meters) ? data.meters : [],
+    meterReadings: Array.isArray(data.meterReadings) ? data.meterReadings : [],
     nextWo: typeof data.nextWo === "number" ? data.nextWo : fresh.nextWo,
     nextPo: typeof data.nextPo === "number" ? data.nextPo : fresh.nextPo,
     nextSlip: typeof data.nextSlip === "number" ? data.nextSlip : fresh.nextSlip,
@@ -197,11 +204,19 @@ export function completeWorkOrder(
         return { ...asset, status: "running" };
       }),
       plans: wo.planId
-        ? data.plans.map((plan) =>
-            plan.id === wo.planId
-              ? { ...plan, lastDone: today, nextDue: addDaysISO(today, plan.intervalDays) }
-              : plan,
-          )
+        ? data.plans.map((plan) => {
+            if (plan.id !== wo.planId) return plan;
+            const latest = [...(data.meterReadings ?? [])]
+              .filter((reading) => reading.meterId === plan.meterId)
+              .sort((a, b) => a.at.localeCompare(b.at))
+              .at(-1);
+            return {
+              ...plan,
+              lastDone: today,
+              nextDue: addDaysISO(today, plan.intervalDays),
+              lastMeter: latest ? latest.value : plan.lastMeter,
+            };
+          })
         : data.plans,
     },
     null,
@@ -879,6 +894,87 @@ export function setFailureCodeActive(
     {
       ...data,
       failureCodes: data.failureCodes.map((item) => (item.id === id ? { ...item, active } : item)),
+    },
+    null,
+  );
+}
+
+export function saveMeter(
+  data: LedgerData,
+  input: { assetId: string; name: string; unit: MeterUnit },
+): Mutation<string> {
+  if (!data.assets.some((asset) => asset.id === input.assetId)) {
+    return fail(data, "That asset is not on the register.");
+  }
+  const name = input.name.trim();
+  if (name.length < 2) return fail(data, "Name the meter.");
+  const id = `meter-${data.nextSlip}`;
+  return ok(
+    {
+      ...data,
+      nextSlip: data.nextSlip + 1,
+      meters: [...data.meters, { id, assetId: input.assetId, name, unit: input.unit }],
+    },
+    id,
+  );
+}
+
+export function recordReading(
+  data: LedgerData,
+  input: { meterId: string; value: number; at: string; by: string },
+): Mutation<null> {
+  const meter = data.meters.find((item) => item.id === input.meterId);
+  if (!meter) return fail(data, "That meter is not on the asset.");
+  const mine = data.meterReadings.filter((reading) => reading.meterId === meter.id);
+  const error = readingOrderError(mine, input.value, input.at);
+  if (error) return fail(data, error);
+  return ok(
+    {
+      ...data,
+      nextSlip: data.nextSlip + 1,
+      meterReadings: [
+        {
+          id: `mr-${data.nextSlip}`,
+          meterId: meter.id,
+          value: input.value,
+          at: input.at,
+          by: input.by,
+        },
+        ...data.meterReadings,
+      ],
+    },
+    null,
+  );
+}
+
+export function setPlanTrigger(
+  data: LedgerData,
+  input: { planId: string; trigger: PmTrigger; meterId?: string; meterInterval?: number },
+): Mutation<null> {
+  const plan = data.plans.find((item) => item.id === input.planId);
+  if (!plan) return fail(data, "That plan is not on the schedule.");
+  if (input.trigger !== "calendar") {
+    const meter = data.meters.find(
+      (item) => item.id === input.meterId && item.assetId === plan.assetId,
+    );
+    if (!meter) return fail(data, "Choose a meter on this asset.");
+    if (!input.meterInterval || input.meterInterval <= 0) {
+      return fail(data, "Enter a meter interval.");
+    }
+  }
+  return ok(
+    {
+      ...data,
+      plans: data.plans.map((item) =>
+        item.id === plan.id
+          ? {
+              ...item,
+              trigger: input.trigger,
+              meterId: input.trigger === "calendar" ? undefined : input.meterId,
+              meterInterval: input.trigger === "calendar" ? undefined : input.meterInterval,
+            }
+          : item,
+      ),
     },
     null,
   );

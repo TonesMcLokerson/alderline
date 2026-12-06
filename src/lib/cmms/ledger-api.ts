@@ -5,6 +5,8 @@ import type {
   AssetStatus,
   CloseWoInput,
   FailureCodeKind,
+  MeterUnit,
+  PmTrigger,
   CreateWoInput,
   PartInput,
   PoLineInput,
@@ -82,6 +84,30 @@ export const deleteAssetOnLedger = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { writeDeleteAsset } = await server();
     return writeDeleteAsset(data.id);
+  });
+
+export const saveMeterOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { assetId: string; name: string; unit: MeterUnit }) => input)
+  .handler(async ({ data }) => {
+    const { writeSaveMeter } = await server();
+    return writeSaveMeter(data);
+  });
+
+export const recordReadingOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { meterId: string; value: number; at: string }) => input)
+  .handler(async ({ data }) => {
+    const { writeMeterReading } = await server();
+    return writeMeterReading(data);
+  });
+
+export const setPlanTriggerOnLedger = createServerFn({ method: "POST" })
+  .validator(
+    (input: { planId: string; trigger: PmTrigger; meterId?: string; meterInterval?: number }) =>
+      input,
+  )
+  .handler(async ({ data }) => {
+    const { writePlanTrigger } = await server();
+    return writePlanTrigger(data);
   });
 
 export const saveFailureCodeOnLedger = createServerFn({ method: "POST" })

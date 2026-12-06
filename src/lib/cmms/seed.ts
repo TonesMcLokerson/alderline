@@ -398,6 +398,10 @@ export function seed() {
       nextDue: iso(-1),
       trade: "Millwright",
       estimatedHours: 1.5,
+      trigger: "first",
+      meterId: "m-rm-03",
+      meterInterval: 500,
+      lastMeter: 120400,
     },
     {
       id: "pm-fm-07",
@@ -1336,6 +1340,12 @@ export function seed() {
     stockMoves,
     purchaseOrders,
     failureCodes: defaultFailureCodes(),
+    meters: [{ id: "m-rm-03", assetId: "rm-03", name: "Run hours", unit: "hours" }],
+    meterReadings: [
+      { id: "mr-1", meterId: "m-rm-03", value: 120000, at: iso(-40), by: "Mara Ellison" },
+      { id: "mr-2", meterId: "m-rm-03", value: 120480, at: iso(-20), by: "Mara Ellison" },
+      { id: "mr-3", meterId: "m-rm-03", value: 120900, at: iso(-2), by: "Devon Cho" },
+    ],
     nextWo: 18435,
     nextPo: 4419,
     nextSlip: 22,

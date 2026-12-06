@@ -6,6 +6,7 @@ import { EmptyNote, PageIntro } from "@/components/cmms/bits";
 import { NodeFilter } from "@/components/cmms/node-filter";
 import { dueLabel, hoursLabel, prettyDate, todayISO, addDaysISO } from "@/lib/cmms/format";
 import { subtreeIds } from "@/lib/cmms/hierarchy";
+import { forecastMeter, planDueDate } from "@/lib/cmms/meters";
 import { can } from "@/lib/cmms/permissions";
 import { openPlanWork, useCmms } from "@/lib/cmms/store";
 import type { PmPlan } from "@/lib/cmms/types";
@@ -15,6 +16,7 @@ export function ScheduleView() {
   const plans = useCmms((s) => s.plans);
   const assets = useCmms((s) => s.assets);
   const workOrders = useCmms((s) => s.workOrders);
+  const readings = useCmms((s) => s.meterReadings);
   const release = useCmms((s) => s.releasePlan);
   const today = todayISO();
   const [nodeId, setNodeId] = useState("");
@@ -25,16 +27,24 @@ export function ScheduleView() {
     document.title = "Schedule · Alderline";
   }, []);
 
-  const sorted = [...visible].sort((a, b) => a.nextDue.localeCompare(b.nextDue));
+  const dueOf = (plan: PmPlan) => {
+    const history = readings.filter((reading) => reading.meterId === plan.meterId);
+    const forecast =
+      plan.meterId && plan.meterInterval
+        ? forecastMeter(history, plan.meterInterval, plan.lastMeter, today)
+        : null;
+    return planDueDate(plan, forecast?.date ?? null);
+  };
+  const sorted = [...visible].sort((a, b) => dueOf(a).localeCompare(dueOf(b)));
   const weekEnd = addDaysISO(today, 7);
   const groups = [
-    { id: "overdue", title: "Overdue", items: sorted.filter((p) => p.nextDue < today) },
+    { id: "overdue", title: "Overdue", items: sorted.filter((p) => dueOf(p) < today) },
     {
       id: "week",
       title: "Next 7 days",
-      items: sorted.filter((p) => p.nextDue >= today && p.nextDue <= weekEnd),
+      items: sorted.filter((p) => dueOf(p) >= today && dueOf(p) <= weekEnd),
     },
-    { id: "later", title: "Later", items: sorted.filter((p) => p.nextDue > weekEnd) },
+    { id: "later", title: "Later", items: sorted.filter((p) => dueOf(p) > weekEnd) },
   ];
 
   return (
@@ -68,6 +78,7 @@ export function ScheduleView() {
                   <PlanRow
                     key={plan.id}
                     plan={plan}
+                    due={dueOf(plan)}
                     today={today}
                     assetTag={assets.find((a) => a.id === plan.assetId)?.tag ?? plan.assetId}
                     assetName={assets.find((a) => a.id === plan.assetId)?.name ?? ""}
@@ -95,6 +106,7 @@ export function ScheduleView() {
 
 function PlanRow({
   plan,
+  due,
   today,
   assetTag,
   assetName,
@@ -103,6 +115,7 @@ function PlanRow({
   onRelease,
 }: {
   plan: PmPlan;
+  due: string;
   today: string;
   assetTag: string;
   assetName: string;
@@ -110,7 +123,7 @@ function PlanRow({
   openNumber?: string;
   onRelease: () => void;
 }) {
-  const overdue = plan.nextDue < today;
+  const overdue = due < today;
   const role = useCmms((s) => s.user?.role);
   const mayRelease = role ? can(role, "plan.release") : false;
   return (
@@ -119,7 +132,8 @@ function PlanRow({
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <p className="font-medium">{plan.title}</p>
           <p className={cn("text-sm", overdue ? "font-medium text-danger" : "text-muted")}>
-            {dueLabel(plan.nextDue, today)}
+            {dueLabel(due, today)}
+            {plan.trigger && plan.trigger !== "calendar" ? ` · ${plan.trigger}` : ""}
           </p>
         </div>
         <p className="mt-1 text-sm text-muted">

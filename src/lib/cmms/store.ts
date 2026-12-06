@@ -17,7 +17,10 @@ import {
   receivePurchaseOrderOnLedger,
   releasePlanOnLedger,
   removeDraftLineOnLedger,
+  recordReadingOnLedger,
   restoreLedger,
+  saveMeterOnLedger,
+  setPlanTriggerOnLedger,
   saveFailureCodeOnLedger,
   setFailureCodeActiveOnLedger,
   returnPartOnLedger,
@@ -39,6 +42,8 @@ import type {
   AssetStatus,
   CloseWoInput,
   FailureCodeKind,
+  MeterUnit,
+  PmTrigger,
   Composer,
   CreateWoInput,
   PartInput,
@@ -89,6 +94,14 @@ type CmmsState = LedgerData & {
     label: string;
   }) => Promise<string | null>;
   setFailureCodeActive: (id: string, active: boolean) => Promise<string | null>;
+  saveMeter: (input: { assetId: string; name: string; unit: MeterUnit }) => Promise<string | null>;
+  recordReading: (input: { meterId: string; value: number; at: string }) => Promise<string | null>;
+  setPlanTrigger: (input: {
+    planId: string;
+    trigger: PmTrigger;
+    meterId?: string;
+    meterInterval?: number;
+  }) => Promise<string | null>;
   setCondition: (id: string, condition: number) => Promise<void>;
   logRuntime: (id: string, hours: number) => Promise<void>;
   releasePlan: (planId: string) => Promise<string | null>;
@@ -309,6 +322,21 @@ export const useCmms = create<CmmsState>()((set, get) => ({
   },
   setFailureCodeActive: async (id, active) => {
     const result = await tracked(() => setFailureCodeActiveOnLedger({ data: { id, active } }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  saveMeter: async (input) => {
+    const result = await tracked(() => saveMeterOnLedger({ data: input }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  recordReading: async (input) => {
+    const result = await tracked(() => recordReadingOnLedger({ data: input }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  setPlanTrigger: async (input) => {
+    const result = await tracked(() => setPlanTriggerOnLedger({ data: input }));
     set(applySnapshot(result.snapshot));
     return result.error;
   },

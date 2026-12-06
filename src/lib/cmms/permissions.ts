@@ -13,7 +13,8 @@ export type LedgerAction =
   | "po.plan"
   | "po.receive"
   | "users"
-  | "codes.edit";
+  | "codes.edit"
+  | "meter.read";
 
 const ALL: LedgerAction[] = [
   "restore",
@@ -27,6 +28,7 @@ const ALL: LedgerAction[] = [
   "po.receive",
   "users",
   "codes.edit",
+  "meter.read",
 ];
 
 const GRANTED: Record<Role, readonly LedgerAction[]> = {
@@ -39,8 +41,9 @@ const GRANTED: Record<Role, readonly LedgerAction[]> = {
     "parts.issue",
     "po.plan",
     "codes.edit",
+    "meter.read",
   ],
-  technician: ["work.create", "work.update", "parts.issue"],
+  technician: ["work.create", "work.update", "parts.issue", "meter.read"],
   storeroom: ["parts.edit", "parts.issue", "po.receive"],
   readonly: [],
 };
