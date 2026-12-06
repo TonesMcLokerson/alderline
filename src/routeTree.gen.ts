@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AssetsRouteImport } from './routes/assets'
+import { Route as DispatchRouteImport } from './routes/dispatch'
 import { Route as LifecycleRouteImport } from './routes/lifecycle'
 import { Route as PartsRouteImport } from './routes/parts'
 import { Route as PurchasingRouteImport } from './routes/purchasing'
@@ -30,6 +31,11 @@ const IndexRoute = IndexRouteImport.update({
 const AssetsRoute = AssetsRouteImport.update({
   id: '/assets',
   path: '/assets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DispatchRoute = DispatchRouteImport.update({
+  id: '/dispatch',
+  path: '/dispatch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LifecycleRoute = LifecycleRouteImport.update({
@@ -86,6 +92,7 @@ const PurchasingPoIdRoute = PurchasingPoIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
+  '/dispatch': typeof DispatchRoute
   '/lifecycle': typeof LifecycleRoute
   '/parts': typeof PartsRoute
   '/purchasing': typeof PurchasingRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
+  '/dispatch': typeof DispatchRoute
   '/lifecycle': typeof LifecycleRoute
   '/parts': typeof PartsRoute
   '/purchasing': typeof PurchasingRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
+  '/dispatch': typeof DispatchRoute
   '/lifecycle': typeof LifecycleRoute
   '/parts': typeof PartsRoute
   '/purchasing': typeof PurchasingRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/assets'
+    | '/dispatch'
     | '/lifecycle'
     | '/parts'
     | '/purchasing'
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/assets'
+    | '/dispatch'
     | '/lifecycle'
     | '/parts'
     | '/purchasing'
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/assets'
+    | '/dispatch'
     | '/lifecycle'
     | '/parts'
     | '/purchasing'
@@ -174,6 +186,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AssetsRoute: typeof AssetsRoute
+  DispatchRoute: typeof DispatchRoute
   LifecycleRoute: typeof LifecycleRoute
   PartsRoute: typeof PartsRoute
   PurchasingRoute: typeof PurchasingRoute
@@ -200,6 +213,13 @@ declare module '@tanstack/react-router' {
       path: '/assets'
       fullPath: '/assets'
       preLoaderRoute: typeof AssetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dispatch': {
+      id: '/dispatch'
+      path: '/dispatch'
+      fullPath: '/dispatch'
+      preLoaderRoute: typeof DispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lifecycle': {
@@ -278,6 +298,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AssetsRoute: AssetsRoute,
+  DispatchRoute: DispatchRoute,
   LifecycleRoute: LifecycleRoute,
   PartsRoute: PartsRoute,
   PurchasingRoute: PurchasingRoute,

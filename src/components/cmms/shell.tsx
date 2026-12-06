@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import {
   BarChart3,
   CalendarClock,
+  ClipboardList,
   Factory,
   Gauge,
   LayoutDashboard,
@@ -24,6 +25,7 @@ const NAV = [
   { to: "/", label: "Board", icon: LayoutDashboard },
   { to: "/assets", label: "Assets", icon: Factory },
   { to: "/work", label: "Work", icon: Wrench },
+  { to: "/dispatch", label: "Dispatch", icon: ClipboardList },
   { to: "/parts", label: "Parts", icon: Package },
   { to: "/purchasing", label: "Purchasing", icon: ScrollText },
   { to: "/schedule", label: "Schedule", icon: CalendarClock },

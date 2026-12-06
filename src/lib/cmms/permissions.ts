@@ -17,7 +17,8 @@ export type LedgerAction =
   | "meter.read"
   | "downtime.log"
   | "checklist.edit"
-  | "checklist.fill";
+  | "checklist.fill"
+  | "work.assign";
 
 const ALL: LedgerAction[] = [
   "restore",
@@ -35,6 +36,7 @@ const ALL: LedgerAction[] = [
   "downtime.log",
   "checklist.edit",
   "checklist.fill",
+  "work.assign",
 ];
 
 const GRANTED: Record<Role, readonly LedgerAction[]> = {
@@ -51,6 +53,7 @@ const GRANTED: Record<Role, readonly LedgerAction[]> = {
     "downtime.log",
     "checklist.edit",
     "checklist.fill",
+    "work.assign",
   ],
   technician: ["work.create", "work.update", "parts.issue", "meter.read", "downtime.log", "checklist.fill"],
   storeroom: ["parts.edit", "parts.issue", "po.receive"],

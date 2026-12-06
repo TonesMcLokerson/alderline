@@ -88,6 +88,13 @@ export const deleteAssetOnLedger = createServerFn({ method: "POST" })
     return writeDeleteAsset(data.id);
   });
 
+export const assignWorkOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { id: string; assignee: string }) => input)
+  .handler(async ({ data }) => {
+    const { writeAssign } = await server();
+    return writeAssign(data.id, data.assignee);
+  });
+
 export const saveChecklistOnLedger = createServerFn({ method: "POST" })
   .validator((input: { name: string; items: CheckItem[] }) => input)
   .handler(async ({ data }) => {

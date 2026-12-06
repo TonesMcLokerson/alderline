@@ -30,6 +30,7 @@ import {
   setPlanTrigger,
   logDowntime,
   saveChecklistTemplate,
+  assignWorkOrder,
   attachChecklist,
   recordChecklist,
   saveAsset,
@@ -254,6 +255,10 @@ export function writeRetireAsset(id: string) {
 
 export function writeDeleteAsset(id: string) {
   return commit("asset.edit", (data) => deleteAsset(data, id));
+}
+
+export function writeAssign(id: string, assignee: string) {
+  return commit("work.assign", (data) => assignWorkOrder(data, id, assignee));
 }
 
 export function writeChecklistTemplate(input: { name: string; items: CheckItem[] }) {
