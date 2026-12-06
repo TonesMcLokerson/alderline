@@ -17,6 +17,7 @@ import {
   receivePurchaseOrderOnLedger,
   releasePlanOnLedger,
   removeDraftLineOnLedger,
+  logDowntimeOnLedger,
   recordReadingOnLedger,
   restoreLedger,
   saveMeterOnLedger,
@@ -96,6 +97,14 @@ type CmmsState = LedgerData & {
   setFailureCodeActive: (id: string, active: boolean) => Promise<string | null>;
   saveMeter: (input: { assetId: string; name: string; unit: MeterUnit }) => Promise<string | null>;
   recordReading: (input: { meterId: string; value: number; at: string }) => Promise<string | null>;
+  logDowntime: (input: {
+    assetId: string;
+    start: string;
+    end?: string;
+    planned: boolean;
+    reason: string;
+    woId?: string;
+  }) => Promise<string | null>;
   setPlanTrigger: (input: {
     planId: string;
     trigger: PmTrigger;
@@ -332,6 +341,11 @@ export const useCmms = create<CmmsState>()((set, get) => ({
   },
   recordReading: async (input) => {
     const result = await tracked(() => recordReadingOnLedger({ data: input }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  logDowntime: async (input) => {
+    const result = await tracked(() => logDowntimeOnLedger({ data: input }));
     set(applySnapshot(result.snapshot));
     return result.error;
   },

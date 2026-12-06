@@ -5,7 +5,8 @@ import { ReportBars } from "@/components/cmms/report-bars";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { addDaysISO, money, todayISO } from "@/lib/cmms/format";
-import { ancestorChain } from "@/lib/cmms/hierarchy";
+import { reconciledDowntime } from "@/lib/cmms/downtime";
+import { ancestorChain, subtreeIds } from "@/lib/cmms/hierarchy";
 import { can } from "@/lib/cmms/permissions";
 import {
   badActors,
@@ -61,6 +62,7 @@ function monthLabel(month: string) {
 
 export function ReportsView() {
   const workOrders = useCmms((s) => s.workOrders);
+  const downtimeEvents = useCmms((s) => s.downtimeEvents);
   const assets = useCmms((s) => s.assets);
   const purchaseOrders = useCmms((s) => s.purchaseOrders);
   const codes = useCmms((s) => s.failureCodes);
@@ -99,6 +101,13 @@ export function ReportsView() {
   const ratio = pmRatio(scoped);
   const trend = complianceTrend(scoped, from, to);
   const chain = nodeId ? ancestorChain(assets, nodeId) : [];
+  const eventScope = nodeId ? new Set(subtreeIds(assets, nodeId, true)) : null;
+  const downtime = reconciledDowntime(
+    eventScope ? downtimeEvents.filter((event) => eventScope.has(event.assetId)) : downtimeEvents,
+    scoped,
+    `${from}T00:00:00Z`,
+    `${to}T23:59:59Z`,
+  );
 
   return (
     <div>
@@ -173,6 +182,13 @@ export function ReportsView() {
 
       {tab === "failures" ? (
         <div className="mt-4 grid gap-4">
+          <Panel className="p-4">
+            <p className="text-sm leading-relaxed text-muted">
+              Downtime events in this cut total {Math.round(downtime.eventHours)} h. Work orders add another{" "}
+              {Math.round(downtime.woOnly)} h only when no event is linked to them, so a linked job is not counted
+              twice. Together that is {Math.round(downtime.total)} h.
+            </p>
+          </Panel>
           <Panel className="p-4">
             <p className="text-sm leading-relaxed text-muted">
               MTBF is the hours in this date range, minus downtime recorded on the break-fix orders,

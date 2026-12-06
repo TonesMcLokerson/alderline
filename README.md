@@ -87,6 +87,10 @@ The sample plant is arranged as River Works, then area, then line, then the mach
 
 Open work, overdue work, PM compliance, and parts and labor cost on an asset page add up everything underneath that node. Choose "This node only" to ignore the children. Work orders, the preventive schedule, and the parts list can filter to a node and its children. Admin and Planner can add assets, edit them, and move a branch. Everyone else can look.
 
+### Downtime
+
+Log planned or unplanned downtime on an asset, with a start, an end, a reason, and an optional work order. Availability for an asset is the share of the window that is not inside a downtime event. Overlapping events on the same asset count once. A tree node averages that figure across the machines and components under it. Reports add a work order's downtime hours only when no event points at that order. An existing plant starts with an empty event list. Sample events are only on a fresh or restored sample.
+
 ### Meters
 
 Assets can carry meters (hours, cycles, tons, or counts). Technicians and planners record readings. A reading that goes backwards, or jumps ahead of a later reading, is refused. Preventive plans stay on a calendar interval unless a planner sets them to a meter interval or to whichever comes first. The forecast date is today plus the units still to go, divided by the average daily gain between the first and latest readings. An existing plant with no meters is unchanged: the lists start empty, and the sample meter is only on a fresh or restored sample plant.

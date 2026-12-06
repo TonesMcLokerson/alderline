@@ -28,6 +28,7 @@ import {
   saveMeter,
   recordReading,
   setPlanTrigger,
+  logDowntime,
   saveAsset,
   moveAsset,
   returnPart,
@@ -76,6 +77,7 @@ function parseDoc(doc: LedgerData | string): LedgerData {
         : defaultFailureCodes(),
     meters: Array.isArray(data.meters) ? data.meters : [],
     meterReadings: Array.isArray(data.meterReadings) ? data.meterReadings : [],
+    downtimeEvents: Array.isArray(data.downtimeEvents) ? data.downtimeEvents : [],
   };
 }
 
@@ -245,6 +247,17 @@ export function writeRetireAsset(id: string) {
 
 export function writeDeleteAsset(id: string) {
   return commit("asset.edit", (data) => deleteAsset(data, id));
+}
+
+export function writeDowntime(input: {
+  assetId: string;
+  start: string;
+  end?: string;
+  planned: boolean;
+  reason: string;
+  woId?: string;
+}) {
+  return commit("downtime.log", (data) => logDowntime(data, input));
 }
 
 export function writeSaveMeter(input: { assetId: string; name: string; unit: MeterUnit }) {

@@ -86,6 +86,22 @@ export const deleteAssetOnLedger = createServerFn({ method: "POST" })
     return writeDeleteAsset(data.id);
   });
 
+export const logDowntimeOnLedger = createServerFn({ method: "POST" })
+  .validator(
+    (input: {
+      assetId: string;
+      start: string;
+      end?: string;
+      planned: boolean;
+      reason: string;
+      woId?: string;
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const { writeDowntime } = await server();
+    return writeDowntime(data);
+  });
+
 export const saveMeterOnLedger = createServerFn({ method: "POST" })
   .validator((input: { assetId: string; name: string; unit: MeterUnit }) => input)
   .handler(async ({ data }) => {
