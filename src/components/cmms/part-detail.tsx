@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { money, prettyDate } from "@/lib/cmms/format";
 import { qtyOnOrder } from "@/lib/cmms/inventory";
+import { can } from "@/lib/cmms/permissions";
 import { useCmms } from "@/lib/cmms/store";
 import type { StockReason } from "@/lib/cmms/types";
 
@@ -29,6 +30,8 @@ export function PartDetail({ partId }: { partId: string }) {
   const orders = useCmms((s) => s.purchaseOrders);
   const workOrders = useCmms((s) => s.workOrders);
   const adjustStock = useCmms((s) => s.adjustStock);
+  const role = useCmms((s) => s.user?.role);
+  const mayEdit = role ? can(role, "parts.edit") : false;
   const [editing, setEditing] = useState(false);
   const [delta, setDelta] = useState("");
   const [note, setNote] = useState("");
@@ -86,9 +89,11 @@ export function PartDetail({ partId }: { partId: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StockFlag part={part} />
-          <Button variant="secondary" onClick={() => setEditing(true)}>
-            Edit part
-          </Button>
+          {mayEdit ? (
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              Edit part
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -103,53 +108,55 @@ export function PartDetail({ partId }: { partId: string }) {
             <Fact label="Unit cost" value={money(part.unitCost)} mono />
             <Fact label="Bin value" value={money(part.onHand * part.unitCost)} mono />
           </dl>
-          <form
-            className="mt-4 grid gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void (async () => {
-                const message = await adjustStock(part.id, Number(delta), note);
-                if (message) {
-                  setError(message);
-                  return;
-                }
-                setDelta("");
-                setNote("");
-                setError("");
-              })();
-            }}
-          >
-            <h3 className="text-sm font-semibold">Adjust the count</h3>
-            <div className="grid gap-2 sm:grid-cols-[8rem_1fr_auto]">
-              <label className="grid gap-1.5 text-sm">
-                <span className="font-medium">Quantity</span>
-                <input
-                  className={controlClass}
-                  inputMode="numeric"
-                  value={delta}
-                  onChange={(e) => setDelta(e.target.value)}
-                  placeholder="+2 or -1"
-                />
-              </label>
-              <label className="grid gap-1.5 text-sm">
-                <span className="font-medium">Why</span>
-                <input
-                  className={controlClass}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Cycle count, damage, found in the crib"
-                />
-              </label>
-              <Button className="self-end" type="submit">
-                Post
-              </Button>
-            </div>
-            {error ? (
-              <p className="text-sm text-danger" role="alert">
-                {error}
-              </p>
-            ) : null}
-          </form>
+          {mayEdit ? (
+            <form
+              className="mt-4 grid gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void (async () => {
+                  const message = await adjustStock(part.id, Number(delta), note);
+                  if (message) {
+                    setError(message);
+                    return;
+                  }
+                  setDelta("");
+                  setNote("");
+                  setError("");
+                })();
+              }}
+            >
+              <h3 className="text-sm font-semibold">Adjust the count</h3>
+              <div className="grid gap-2 sm:grid-cols-[8rem_1fr_auto]">
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-medium">Quantity</span>
+                  <input
+                    className={controlClass}
+                    inputMode="numeric"
+                    value={delta}
+                    onChange={(e) => setDelta(e.target.value)}
+                    placeholder="+2 or -1"
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-medium">Why</span>
+                  <input
+                    className={controlClass}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Cycle count, damage, found in the crib"
+                  />
+                </label>
+                <Button className="self-end" type="submit">
+                  Post
+                </Button>
+              </div>
+              {error ? (
+                <p className="text-sm text-danger" role="alert">
+                  {error}
+                </p>
+              ) : null}
+            </form>
+          ) : null}
         </Panel>
         <Panel className="p-4">
           <h2 className="text-base font-semibold">Fits</h2>
@@ -240,6 +247,7 @@ export function PartDetail({ partId }: { partId: string }) {
                       {move.note && move.note !== wo?.number && move.note !== po?.number ? (
                         <span className="text-muted"> · {move.note}</span>
                       ) : null}
+                      {move.by ? <span className="text-muted"> · {move.by}</span> : null}
                     </p>
                   </li>
                 );

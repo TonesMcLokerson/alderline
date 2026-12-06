@@ -1,5 +1,7 @@
 import { withTransaction, type Sql } from "@/lib/db";
-import { assertLedgerAccess } from "@/lib/cmms/ledger-access.server";
+import { todayISO } from "@/lib/cmms/format";
+import { assertLedgerAccess, type SessionUser } from "@/lib/cmms/ledger-access.server";
+import { can, canTouchAssignee, type LedgerAction } from "@/lib/cmms/permissions";
 import {
   addDraftLine,
   adjustStock,
@@ -79,20 +81,83 @@ async function ensure(sql: Sql): Promise<Row> {
   return again[0];
 }
 
-async function commit<T>(run: (data: LedgerData) => Mutation<T>): Promise<LedgerWrite<T>> {
-  assertLedgerAccess();
+function deny(data: LedgerData, error: string): Mutation<null> {
+  return { error, data, value: null };
+}
+
+function stamp(before: LedgerData, after: LedgerData, actor: SessionUser): LedgerData {
+  const beforeMoves = new Set(before.stockMoves.map((move) => move.id));
+  const stockMoves = after.stockMoves.map((move) =>
+    beforeMoves.has(move.id) ? move : { ...move, by: actor.name },
+  );
+  const beforeWo = new Map(before.workOrders.map((wo) => [wo.id, wo]));
+  const workOrders = after.workOrders.map((wo) => {
+    const prev = beforeWo.get(wo.id);
+    if (!prev) {
+      return {
+        ...wo,
+        reportedBy: wo.reportedBy === "Planner" ? actor.name : wo.reportedBy,
+      };
+    }
+    if (prev.status !== "completed" && wo.status === "completed") {
+      return { ...wo, completedBy: actor.name };
+    }
+    return wo;
+  });
+  const beforePo = new Map(before.purchaseOrders.map((po) => [po.id, po]));
+  const purchaseOrders = after.purchaseOrders.map((po) => {
+    const prev = beforePo.get(po.id);
+    const history = po.history ?? [];
+    if (!prev) {
+      return {
+        ...po,
+        history: [...history, { at: todayISO(), action: "Created", by: actor.name }],
+      };
+    }
+    if (prev.status !== po.status) {
+      return {
+        ...po,
+        history: [...history, { at: todayISO(), action: po.status, by: actor.name }],
+      };
+    }
+    return po;
+  });
+  return { ...after, stockMoves, workOrders, purchaseOrders };
+}
+
+function ownOrder(actor: SessionUser, assignee: string | undefined, data: LedgerData) {
+  if (!assignee) return deny(data, "You can only update work assigned to you.");
+  if (!canTouchAssignee(actor.role, assignee, actor.name)) {
+    return deny(data, "You can only update work assigned to you.");
+  }
+  return null;
+}
+
+async function commit<T>(
+  action: LedgerAction,
+  run: (data: LedgerData, actor: SessionUser) => Mutation<T>,
+): Promise<LedgerWrite<T>> {
+  const actor = await assertLedgerAccess();
   return withTransaction(async (sql) => {
     const row = await ensure(sql);
     const current = structuredClone(parseDoc(row.doc));
-    const result = run(current);
+    if (!can(actor.role, action)) {
+      return {
+        error: "You don't have permission to do that.",
+        value: null,
+        snapshot: toSnapshot(row),
+      };
+    }
+    const result = run(current, actor);
     if (result.error) {
       return { error: result.error, value: null, snapshot: toSnapshot(row) };
     }
+    const stamped = stamp(current, result.data, actor);
     const updated = await sql<{ revision: number | string }>`
       update cmms_ledger
       set revision = revision + 1,
           customized = true,
-          doc = ${JSON.stringify(result.data)}::jsonb
+          doc = ${JSON.stringify(stamped)}::jsonb
       where id = 1
       returning revision
     `;
@@ -100,7 +165,7 @@ async function commit<T>(run: (data: LedgerData) => Mutation<T>): Promise<Ledger
       error: null,
       value: result.value,
       snapshot: {
-        ...result.data,
+        ...stamped,
         revision: Number(updated[0]?.revision ?? Number(row.revision) + 1),
         customized: true,
       },
@@ -109,100 +174,130 @@ async function commit<T>(run: (data: LedgerData) => Mutation<T>): Promise<Ledger
 }
 
 export async function readLedger(): Promise<LedgerSnapshot> {
-  assertLedgerAccess();
+  await assertLedgerAccess();
   return withTransaction(async (sql) => toSnapshot(await ensure(sql)));
 }
 
 export async function readRevision(): Promise<number> {
-  assertLedgerAccess();
+  await assertLedgerAccess();
   return withTransaction(async (sql) => Number((await ensure(sql)).revision));
 }
 
 export function writeWorkOrder(input: CreateWoInput) {
-  return commit((data) => createWorkOrder(data, input));
+  return commit("work.create", (data, actor) =>
+    createWorkOrder(data, actor.role === "technician" ? { ...input, assignee: actor.name } : input),
+  );
 }
 
 export function writeWoStatus(id: string, status: WoStatus) {
-  return commit((data) => setWoStatus(data, id, status));
+  return commit("work.update", (data, actor) => {
+    const wo = data.workOrders.find((item) => item.id === id);
+    const blocked = wo ? ownOrder(actor, wo.assignee, data) : null;
+    if (blocked?.error) return blocked;
+    return setWoStatus(data, id, status);
+  });
 }
 
 export function writeComplete(id: string, close: CloseWoInput) {
-  return commit((data) => completeWorkOrder(data, id, close));
+  return commit("work.update", (data, actor) => {
+    const wo = data.workOrders.find((item) => item.id === id);
+    const blocked = wo ? ownOrder(actor, wo.assignee, data) : null;
+    if (blocked?.error) return blocked;
+    return completeWorkOrder(data, id, close);
+  });
 }
 
 export function writeAssetStatus(id: string, status: AssetStatus) {
-  return commit((data) => setAssetStatus(data, id, status));
+  return commit("asset.edit", (data) => setAssetStatus(data, id, status));
 }
 
 export function writeCondition(id: string, condition: number) {
-  return commit((data) => setCondition(data, id, condition));
+  return commit("asset.edit", (data) => setCondition(data, id, condition));
 }
 
 export function writeRuntime(id: string, hours: number) {
-  return commit((data) => logRuntime(data, id, hours));
+  return commit("asset.edit", (data) => logRuntime(data, id, hours));
 }
 
 export function writeRelease(planId: string) {
-  return commit((data) => releasePlan(data, planId));
+  return commit("plan.release", (data) => releasePlan(data, planId));
 }
 
 export function writeRestore() {
-  return commit(() => restoreSample());
+  return commit("restore", () => restoreSample());
 }
 
 export function writePart(input: PartInput) {
-  return commit((data) => savePart(data, input));
+  return commit("parts.edit", (data) => savePart(data, input));
 }
 
 export function writeAdjust(partId: string, delta: number, note: string) {
-  return commit((data) => adjustStock(data, partId, delta, note));
+  return commit("parts.edit", (data) => adjustStock(data, partId, delta, note));
 }
 
-export function writeIssue(woId: string, partId: string, qty: number) {
-  return commit((data) => issuePart(data, woId, partId, qty));
+export function writeIssue(woId: string, partId: string, qty: number): Promise<LedgerWrite<null>> {
+  return commit("parts.issue", (data, actor) => {
+    const wo = data.workOrders.find((item) => item.id === woId);
+    if (actor.role === "technician") {
+      const blocked = wo ? ownOrder(actor, wo.assignee, data) : deny(data, "Work order not found.");
+      if (blocked?.error) return blocked;
+    }
+    return issuePart(data, woId, partId, qty);
+  });
 }
 
-export function writeReturn(woId: string, lineId: string, qty: number) {
-  return commit((data) => returnPart(data, woId, lineId, qty));
+export function writeReturn(woId: string, lineId: string, qty: number): Promise<LedgerWrite<null>> {
+  return commit("parts.issue", (data, actor) => {
+    const wo = data.workOrders.find((item) => item.id === woId);
+    if (actor.role === "technician") {
+      const blocked = wo ? ownOrder(actor, wo.assignee, data) : deny(data, "Work order not found.");
+      if (blocked?.error) return blocked;
+    }
+    return returnPart(data, woId, lineId, qty);
+  });
 }
 
 export function writePurchaseOrder(input: { vendor: string; notes: string; lines: PoLineInput[] }) {
-  return commit((data) => createPurchaseOrder(data, input));
+  return commit("po.plan", (data) => createPurchaseOrder(data, input));
 }
 
 export function writeAddDraftLine(poId: string, partId: string, qty: number) {
-  return commit((data) => addDraftLine(data, poId, partId, qty));
+  return commit("po.plan", (data) => addDraftLine(data, poId, partId, qty));
 }
 
 export function writeRemoveDraftLine(poId: string, lineId: string) {
-  return commit((data) => removeDraftLine(data, poId, lineId));
+  return commit("po.plan", (data) => removeDraftLine(data, poId, lineId));
 }
 
 export function writeIssuePurchaseOrder(poId: string) {
-  return commit((data) => issuePurchaseOrder(data, poId));
+  return commit("po.plan", (data) => issuePurchaseOrder(data, poId));
 }
 
 export function writeReceive(poId: string, receipts: { lineId: string; qty: number }[]) {
-  return commit((data) => receivePurchaseOrder(data, poId, receipts));
+  return commit("po.receive", (data) => receivePurchaseOrder(data, poId, receipts));
 }
 
 export function writeClosePurchaseOrder(poId: string) {
-  return commit((data) => closePurchaseOrder(data, poId));
+  return commit("po.plan", (data) => closePurchaseOrder(data, poId));
 }
 
 export function writeCancelPurchaseOrder(poId: string) {
-  return commit((data) => cancelPurchaseOrder(data, poId));
+  return commit("po.plan", (data) => cancelPurchaseOrder(data, poId));
 }
 
 export function writeDraftLowStock() {
-  return commit((data) => draftLowStock(data));
+  return commit("po.plan", (data) => draftLowStock(data));
 }
 
 export async function importBrowserLedger(
   raw: unknown,
   force: boolean,
 ): Promise<LedgerWrite<boolean>> {
-  assertLedgerAccess();
+  const actor = await assertLedgerAccess();
+  if (!can(actor.role, "restore")) {
+    const snapshot = await readLedger();
+    return { error: "You don't have permission to do that.", value: false, snapshot };
+  }
   const incoming = ledgerFromUnknown(raw);
   if (!incoming) {
     const snapshot = await readLedger();

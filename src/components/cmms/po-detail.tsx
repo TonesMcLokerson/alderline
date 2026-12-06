@@ -7,6 +7,7 @@ import { PoBadge } from "@/components/cmms/stock-bits";
 import { Button } from "@/components/ui/button";
 import { money, prettyDate } from "@/lib/cmms/format";
 import { poTotal, qtyStillOpen } from "@/lib/cmms/inventory";
+import { can } from "@/lib/cmms/permissions";
 import { useCmms } from "@/lib/cmms/store";
 export function PoDetail({ poId }: { poId: string }) {
   const po = useCmms((s) => s.purchaseOrders.find((item) => item.id === poId));
@@ -21,6 +22,9 @@ export function PoDetail({ poId }: { poId: string }) {
   const [qty, setQty] = useState("1");
   const [receipts, setReceipts] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const role = useCmms((s) => s.user?.role);
+  const mayPlan = role ? can(role, "po.plan") : false;
+  const mayReceive = role ? can(role, "po.receive") : false;
 
   useEffect(() => {
     document.title = po ? `${po.number} · Alderline` : "Purchase order · Alderline";
@@ -96,7 +100,7 @@ export function PoDetail({ poId }: { poId: string }) {
           <Button variant="secondary" onClick={() => window.print()}>
             Print order
           </Button>
-          {po.status === "draft" ? (
+          {mayPlan && po.status === "draft" ? (
             <Button
               onClick={() => {
                 void run(() => issuePurchaseOrder(po.id), `Issued ${po.number}`);
@@ -105,7 +109,7 @@ export function PoDetail({ poId }: { poId: string }) {
               Issue to vendor
             </Button>
           ) : null}
-          {canClose && po.status !== "draft" ? (
+          {mayPlan && canClose && po.status !== "draft" ? (
             <Button
               variant="secondary"
               onClick={() => {
@@ -115,7 +119,7 @@ export function PoDetail({ poId }: { poId: string }) {
               {po.status === "received" ? "Close" : "Close short"}
             </Button>
           ) : null}
-          {canCancel ? (
+          {mayPlan && canCancel ? (
             <Button
               variant="ghost"
               onClick={() => {
@@ -228,12 +232,21 @@ export function PoDetail({ poId }: { poId: string }) {
             </table>
           </div>
         )}
+        {po.history && po.history.length > 0 ? (
+          <ul className="mt-4 grid gap-1 text-sm text-muted">
+            {po.history.map((event, index) => (
+              <li key={`${event.at}-${event.action}-${index}`}>
+                {event.at} · {event.action} · {event.by}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <p className="mt-4 text-xs text-muted">
           Deliver to River Works storeroom. Mark the delivery with {po.number}.
         </p>
       </article>
 
-      {po.status === "draft" ? (
+      {mayPlan && po.status === "draft" ? (
         <form
           className="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4 shadow-panel print:hidden sm:grid-cols-[1fr_8rem_auto]"
           onSubmit={(e) => {
@@ -270,7 +283,7 @@ export function PoDetail({ poId }: { poId: string }) {
         </form>
       ) : null}
 
-      {canReceive ? (
+      {mayReceive && canReceive ? (
         <form
           className="mt-4 rounded-lg border border-border bg-surface p-4 shadow-panel print:hidden"
           onSubmit={(e) => {

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { money, prettyDate } from "@/lib/cmms/format";
 import { isLowStock, poTotal, reorderBuyQty } from "@/lib/cmms/inventory";
+import { can } from "@/lib/cmms/permissions";
 import { useCmms } from "@/lib/cmms/store";
 import type { PoStatus } from "@/lib/cmms/types";
 import { toast } from "sonner";
@@ -26,6 +27,8 @@ export function PurchasingView() {
   const orders = useCmms((s) => s.purchaseOrders);
   const parts = useCmms((s) => s.parts);
   const draftLowStock = useCmms((s) => s.draftLowStock);
+  const role = useCmms((s) => s.user?.role);
+  const mayPlan = role ? can(role, "po.plan") : false;
   const [filter, setFilter] = useState<StatusFilter>("open");
   const [creating, setCreating] = useState(false);
   const low = parts.filter(isLowStock).length;
@@ -52,24 +55,26 @@ export function PurchasingView() {
         title="Purchase orders"
         lede="Draft an order, send it to the vendor, and receive it back onto the shelf."
         action={
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void (async () => {
-                  const ids = await draftLowStock();
-                  toast(
-                    ids.length
-                      ? `Drafted ${ids.length} ${ids.length === 1 ? "order" : "orders"}`
-                      : "Nothing new to draft",
-                  );
-                })();
-              }}
-            >
-              Draft from low stock
-            </Button>
-            <Button onClick={() => setCreating(true)}>New purchase order</Button>
-          </div>
+          mayPlan ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  void (async () => {
+                    const ids = await draftLowStock();
+                    toast(
+                      ids.length
+                        ? `Drafted ${ids.length} ${ids.length === 1 ? "order" : "orders"}`
+                        : "Nothing new to draft",
+                    );
+                  })();
+                }}
+              >
+                Draft from low stock
+              </Button>
+              <Button onClick={() => setCreating(true)}>New purchase order</Button>
+            </div>
+          ) : null
         }
       />
       {low > 0 ? (

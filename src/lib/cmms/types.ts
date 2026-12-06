@@ -54,6 +54,7 @@ export type WorkOrder = {
   /** Parts issued from the storeroom. Older orders may only have partsCost. */
   partsUsed?: WoPartLine[];
   notes: string;
+  completedBy?: string;
 };
 
 export type Part = {
@@ -82,6 +83,7 @@ export type StockMove = {
   note: string;
   woId?: string;
   poId?: string;
+  by?: string;
 };
 
 export type PoStatus = "draft" | "issued" | "partial" | "received" | "closed" | "cancelled";
@@ -103,6 +105,7 @@ export type PurchaseOrder = {
   issuedAt?: string;
   notes: string;
   lines: PoLine[];
+  history?: { at: string; action: string; by: string }[];
 };
 
 export type PartInput = {
