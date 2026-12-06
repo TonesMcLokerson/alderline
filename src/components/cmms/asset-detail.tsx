@@ -13,6 +13,7 @@ import {
 import { StockFlag } from "@/components/cmms/stock-bits";
 import { conditionTone, lifeTone } from "@/lib/cmms/bands";
 import { Button } from "@/components/ui/button";
+import { MetersPanel } from "@/components/cmms/meters-panel";
 import { WoCard } from "@/components/cmms/wo-card";
 import { dueLabel, hoursLabel, money, num, prettyDate, todayISO } from "@/lib/cmms/format";
 import {
@@ -459,6 +460,8 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         <h2 className="text-base font-semibold">Parts that fit</h2>
         <FittingParts assetId={asset.id} />
       </section>
+
+      <MetersPanel assetId={asset.id} />
 
       <section className="mt-6">
         <h2 className="text-base font-semibold">Plans</h2>

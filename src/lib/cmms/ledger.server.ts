@@ -25,6 +25,9 @@ import {
   restoreSample,
   saveFailureCode,
   setFailureCodeActive,
+  saveMeter,
+  recordReading,
+  setPlanTrigger,
   saveAsset,
   moveAsset,
   returnPart,
@@ -42,6 +45,8 @@ import type {
   AssetStatus,
   CloseWoInput,
   FailureCodeKind,
+  MeterUnit,
+  PmTrigger,
   CreateWoInput,
   PartInput,
   PoLineInput,
@@ -69,6 +74,8 @@ function parseDoc(doc: LedgerData | string): LedgerData {
       Array.isArray(data.failureCodes) && data.failureCodes.length > 0
         ? data.failureCodes
         : defaultFailureCodes(),
+    meters: Array.isArray(data.meters) ? data.meters : [],
+    meterReadings: Array.isArray(data.meterReadings) ? data.meterReadings : [],
   };
 }
 
@@ -238,6 +245,25 @@ export function writeRetireAsset(id: string) {
 
 export function writeDeleteAsset(id: string) {
   return commit("asset.edit", (data) => deleteAsset(data, id));
+}
+
+export function writeSaveMeter(input: { assetId: string; name: string; unit: MeterUnit }) {
+  return commit("asset.edit", (data) => saveMeter(data, input));
+}
+
+export function writeMeterReading(input: { meterId: string; value: number; at: string }) {
+  return commit("meter.read", (data, actor) =>
+    recordReading(data, { ...input, by: actor.name }),
+  );
+}
+
+export function writePlanTrigger(input: {
+  planId: string;
+  trigger: PmTrigger;
+  meterId?: string;
+  meterInterval?: number;
+}) {
+  return commit("asset.edit", (data) => setPlanTrigger(data, input));
 }
 
 export function writeSaveFailureCode(input: {

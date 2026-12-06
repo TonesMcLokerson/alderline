@@ -168,6 +168,25 @@ export type PoLineInput = {
   unitCost: number;
 };
 
+export type MeterUnit = "hours" | "cycles" | "tons" | "counts";
+
+export type Meter = {
+  id: string;
+  assetId: string;
+  name: string;
+  unit: MeterUnit;
+};
+
+export type MeterReading = {
+  id: string;
+  meterId: string;
+  value: number;
+  at: string;
+  by: string;
+};
+
+export type PmTrigger = "calendar" | "meter" | "first";
+
 export type PmPlan = {
   id: string;
   assetId: string;
@@ -177,6 +196,12 @@ export type PmPlan = {
   nextDue: string;
   trade: string;
   estimatedHours: number;
+  /** Missing on older plans. Those stay on the calendar interval. */
+  trigger?: PmTrigger;
+  meterId?: string;
+  meterInterval?: number;
+  /** Meter value when the plan was last completed. */
+  lastMeter?: number;
 };
 
 export type Technician = {
