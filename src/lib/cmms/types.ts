@@ -30,6 +30,8 @@ export type Asset = {
   /** Missing on older ledgers. Those assets are treated as machines. */
   level?: AssetLevel;
   retired?: boolean;
+  /** Missing on older assets. Plans still carry their own trade. */
+  trade?: string;
 };
 
 export type AssetInput = {
