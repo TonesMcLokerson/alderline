@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PriorityBadge, TypeBadge, WoBadge } from "@/components/cmms/bits";
-import { dueLabel, hoursLabel, money, prettyDate, todayISO } from "@/lib/cmms/format";
+import { controlClass, PriorityBadge, TypeBadge, WoBadge } from "@/components/cmms/bits";
+import { dueLabel, hoursLabel, isOpenStatus, money, prettyDate, todayISO } from "@/lib/cmms/format";
 import { FAILURE_CODES, type Priority, type WorkOrder } from "@/lib/cmms/types";
 import { useCmms } from "@/lib/cmms/store";
 import { cn } from "@/lib/utils";
@@ -17,10 +18,22 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
   const asset = useCmms((s) => s.assets.find((a) => a.id === wo.assetId));
   const setStatus = useCmms((s) => s.setWoStatus);
   const startComplete = useCmms((s) => s.startComplete);
+  const parts = useCmms((s) => s.parts);
+  const issuePart = useCmms((s) => s.issuePart);
+  const returnPart = useCmms((s) => s.returnPart);
+  const [issuing, setIssuing] = useState(false);
+  const [partId, setPartId] = useState("");
+  const [qty, setQty] = useState("1");
+  const [issueError, setIssueError] = useState("");
   const code = FAILURE_CODES.find((f) => f.code === wo.failureCode);
   const today = todayISO();
   const closed = wo.status === "completed" || wo.status === "cancelled";
   const overdue = !closed && wo.dueAt < today;
+  const used = wo.partsUsed ?? [];
+  const usedTotal = used.reduce((sum, line) => sum + line.qty * line.unitCost, 0);
+  const fitting = parts.filter((part) => part.assetIds.includes(wo.assetId));
+  const others = parts.filter((part) => !part.assetIds.includes(wo.assetId));
+  const selected = partId || fitting[0]?.id || parts[0]?.id || "";
 
   return (
     <article
@@ -87,6 +100,117 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
             </dd>
           </div>
         </dl>
+        {used.length > 0 ? (
+          <div className="mt-3">
+            <h4 className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+              Parts used
+              <span className="ml-2 font-mono font-medium tracking-normal text-fg normal-case">
+                {money(usedTotal)}
+              </span>
+            </h4>
+            <ul className="mt-1">
+              {used.map((line) => {
+                const part = parts.find((item) => item.id === line.partId);
+                return (
+                  <li
+                    key={line.id}
+                    className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 text-sm"
+                  >
+                    <span>
+                      <Link
+                        to="/parts/$partId"
+                        params={{ partId: line.partId }}
+                        className="font-mono hover:text-primary"
+                      >
+                        {part?.number ?? line.partId}
+                      </Link>
+                      <span className="text-muted">
+                        {" "}
+                        · {line.qty} × {money(line.unitCost)}
+                      </span>
+                    </span>
+                    {isOpenStatus(wo.status) ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          const message = returnPart(wo.id, line.id, line.qty);
+                          if (message) setIssueError(message);
+                        }}
+                      >
+                        Return
+                      </Button>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+        {issuing && isOpenStatus(wo.status) ? (
+          <form
+            className="mt-3 grid gap-2 sm:grid-cols-[1fr_6rem_auto]"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const message = issuePart(wo.id, selected, Number(qty));
+              if (message) {
+                setIssueError(message);
+                return;
+              }
+              setIssueError("");
+              setIssuing(false);
+              setQty("1");
+            }}
+          >
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">Part</span>
+              <select
+                className={controlClass}
+                value={selected}
+                onChange={(e) => setPartId(e.target.value)}
+              >
+                {fitting.length > 0 ? (
+                  <optgroup label="Fits this asset">
+                    {fitting.map((part) => (
+                      <option key={part.id} value={part.id}>
+                        {part.number} · {part.onHand} on hand
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
+                {others.length > 0 ? (
+                  <optgroup label="Other parts">
+                    {others.map((part) => (
+                      <option key={part.id} value={part.id}>
+                        {part.number} · {part.onHand} on hand
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">Qty</span>
+              <input
+                className={controlClass}
+                inputMode="numeric"
+                value={qty}
+                onChange={(e) => setQty(e.target.value)}
+              />
+            </label>
+            <div className="flex items-end gap-2">
+              <Button type="submit">Issue</Button>
+              <Button variant="ghost" onClick={() => setIssuing(false)}>
+                Close
+              </Button>
+            </div>
+          </form>
+        ) : null}
+        {issueError ? (
+          <p className="mt-2 text-sm text-danger" role="alert">
+            {issueError}
+          </p>
+        ) : null}
         {wo.notes ? <p className="mt-3 text-sm text-muted">Note: {wo.notes}</p> : null}
       </div>
       {closed ? null : (
@@ -104,6 +228,11 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
           {wo.status === "waiting_parts" ? (
             <Button variant="secondary" onClick={() => setStatus(wo.id, "in_progress")}>
               Resume
+            </Button>
+          ) : null}
+          {isOpenStatus(wo.status) ? (
+            <Button variant="secondary" onClick={() => setIssuing((open) => !open)}>
+              Issue part
             </Button>
           ) : null}
           <Button onClick={() => startComplete(wo.id)}>Complete</Button>

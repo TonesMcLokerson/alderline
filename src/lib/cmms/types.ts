@@ -25,6 +25,13 @@ export type Asset = {
   replacementCost: number;
 };
 
+export type WoPartLine = {
+  id: string;
+  partId: string;
+  qty: number;
+  unitCost: number;
+};
+
 export type WorkOrder = {
   id: string;
   number: string;
@@ -44,7 +51,78 @@ export type WorkOrder = {
   laborHours: number;
   downtimeHours: number;
   partsCost: number;
+  /** Parts issued from the storeroom. Older orders may only have partsCost. */
+  partsUsed?: WoPartLine[];
   notes: string;
+};
+
+export type Part = {
+  id: string;
+  number: string;
+  description: string;
+  manufacturer: string;
+  vendor: string;
+  bin: string;
+  unitCost: number;
+  onHand: number;
+  minQty: number;
+  reorderQty: number;
+  assetIds: string[];
+};
+
+export type StockReason = "receive" | "issue" | "return" | "adjust";
+
+export type StockMove = {
+  id: string;
+  partId: string;
+  at: string;
+  /** Signed: receipts and returns are positive, issues are negative. */
+  qty: number;
+  reason: StockReason;
+  note: string;
+  woId?: string;
+  poId?: string;
+};
+
+export type PoStatus = "draft" | "issued" | "partial" | "received" | "closed" | "cancelled";
+
+export type PoLine = {
+  id: string;
+  partId: string;
+  qtyOrdered: number;
+  qtyReceived: number;
+  unitCost: number;
+};
+
+export type PurchaseOrder = {
+  id: string;
+  number: string;
+  vendor: string;
+  status: PoStatus;
+  createdAt: string;
+  issuedAt?: string;
+  notes: string;
+  lines: PoLine[];
+};
+
+export type PartInput = {
+  id?: string;
+  number: string;
+  description: string;
+  manufacturer: string;
+  vendor: string;
+  bin: string;
+  unitCost: number;
+  onHand: number;
+  minQty: number;
+  reorderQty: number;
+  assetIds: string[];
+};
+
+export type PoLineInput = {
+  partId: string;
+  qty: number;
+  unitCost: number;
 };
 
 export type PmPlan = {
