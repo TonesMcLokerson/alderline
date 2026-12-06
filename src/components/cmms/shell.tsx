@@ -1,5 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { CalendarClock, Factory, Gauge, LayoutDashboard, Wrench } from "lucide-react";
+import {
+  CalendarClock,
+  Factory,
+  Gauge,
+  LayoutDashboard,
+  Package,
+  ScrollText,
+  Wrench,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
 import { CompleteDialog, ComposerDialog } from "@/components/cmms/dialogs";
@@ -12,6 +20,8 @@ const NAV = [
   { to: "/", label: "Board", icon: LayoutDashboard },
   { to: "/assets", label: "Assets", icon: Factory },
   { to: "/work", label: "Work", icon: Wrench },
+  { to: "/parts", label: "Parts", icon: Package },
+  { to: "/purchasing", label: "Purchasing", icon: ScrollText },
   { to: "/schedule", label: "Schedule", icon: CalendarClock },
   { to: "/lifecycle", label: "Lifecycle", icon: Gauge },
 ] as const;
@@ -129,7 +139,7 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
-      <aside className="sticky top-0 z-30 hidden h-dvh flex-col overflow-y-auto bg-rail text-rail-fg lg:flex">
+      <aside className="sticky top-0 z-30 hidden h-dvh flex-col overflow-y-auto bg-rail text-rail-fg print:hidden lg:flex">
         <Link to="/" className="flex items-center gap-3 px-4 pt-5 pb-4">
           <Mark />
           <span className="min-w-0">
@@ -161,7 +171,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 border-b border-white/10 bg-rail text-rail-fg lg:hidden">
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-rail text-rail-fg print:hidden lg:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <Link to="/" className="flex min-w-0 items-center gap-2.5">
               <Mark />
@@ -197,10 +207,10 @@ export function Shell({ children }: { children: ReactNode }) {
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-7xl px-4 py-5 outline-none md:px-6 md:py-6 lg:px-8 lg:py-7"
+          className="mx-auto w-full max-w-7xl px-4 py-5 outline-none md:px-6 md:py-6 lg:px-8 lg:py-7 print:max-w-none print:bg-white print:p-0"
         >
           {children}
-          <div className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-4 lg:hidden">
+          <div className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-4 print:hidden lg:hidden">
             <p className="text-xs text-muted">Sample mill. Changes stay in this browser.</p>
             <button
               type="button"
@@ -218,7 +228,7 @@ export function Shell({ children }: { children: ReactNode }) {
         open={confirmRestore}
         onOpenChange={setConfirmRestore}
         title="Restore the sample plant?"
-        description="Work orders, meter readings, and status changes you made here will be replaced with the original River Works set."
+        description="Work orders, parts, purchase orders, meter readings, and status changes you made here will be replaced with the original River Works set."
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirmRestore(false)}>

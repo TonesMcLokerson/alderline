@@ -41,7 +41,12 @@ export function nextPlan(assetId: string, plans: PmPlan[]) {
 
 export type AreaHours = { area: string; hours: number };
 
-export function downtimeByArea(workOrders: WorkOrder[], assets: Asset[], today = todayISO(), windowDays = 90): AreaHours[] {
+export function downtimeByArea(
+  workOrders: WorkOrder[],
+  assets: Asset[],
+  today = todayISO(),
+  windowDays = 90,
+): AreaHours[] {
   const map = new Map<string, number>();
   for (const wo of workOrders) {
     const stamp = wo.completedAt ?? wo.openedAt;
@@ -72,6 +77,9 @@ export function meanResponseDays(workOrders: WorkOrder[], today = todayISO()) {
       daysBetween(wo.completedAt, today) <= 90,
   );
   if (closed.length === 0) return null;
-  const total = closed.reduce((sum, wo) => sum + daysBetween(wo.openedAt, wo.completedAt ?? wo.openedAt), 0);
+  const total = closed.reduce(
+    (sum, wo) => sum + daysBetween(wo.openedAt, wo.completedAt ?? wo.openedAt),
+    0,
+  );
   return total / closed.length;
 }

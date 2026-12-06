@@ -12,9 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AssetsRouteImport } from './routes/assets'
 import { Route as LifecycleRouteImport } from './routes/lifecycle'
+import { Route as PartsRouteImport } from './routes/parts'
+import { Route as PurchasingRouteImport } from './routes/purchasing'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as AssetsAssetIdRouteImport } from './routes/assets_.$assetId'
+import { Route as PartsPartIdRouteImport } from './routes/parts_.$partId'
+import { Route as PurchasingPoIdRouteImport } from './routes/purchasing_.$poId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,6 +33,16 @@ const AssetsRoute = AssetsRouteImport.update({
 const LifecycleRoute = LifecycleRouteImport.update({
   id: '/lifecycle',
   path: '/lifecycle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PartsRoute = PartsRouteImport.update({
+  id: '/parts',
+  path: '/parts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PurchasingRoute = PurchasingRouteImport.update({
+  id: '/purchasing',
+  path: '/purchasing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScheduleRoute = ScheduleRouteImport.update({
@@ -46,56 +60,104 @@ const AssetsAssetIdRoute = AssetsAssetIdRouteImport.update({
   path: '/assets/$assetId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PartsPartIdRoute = PartsPartIdRouteImport.update({
+  id: '/parts_/$partId',
+  path: '/parts/$partId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PurchasingPoIdRoute = PurchasingPoIdRouteImport.update({
+  id: '/purchasing_/$poId',
+  path: '/purchasing/$poId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
   '/lifecycle': typeof LifecycleRoute
+  '/parts': typeof PartsRoute
+  '/purchasing': typeof PurchasingRoute
   '/schedule': typeof ScheduleRoute
   '/work': typeof WorkRoute
   '/assets/$assetId': typeof AssetsAssetIdRoute
+  '/parts/$partId': typeof PartsPartIdRoute
+  '/purchasing/$poId': typeof PurchasingPoIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
   '/lifecycle': typeof LifecycleRoute
+  '/parts': typeof PartsRoute
+  '/purchasing': typeof PurchasingRoute
   '/schedule': typeof ScheduleRoute
   '/work': typeof WorkRoute
   '/assets/$assetId': typeof AssetsAssetIdRoute
+  '/parts/$partId': typeof PartsPartIdRoute
+  '/purchasing/$poId': typeof PurchasingPoIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/assets': typeof AssetsRoute
   '/lifecycle': typeof LifecycleRoute
+  '/parts': typeof PartsRoute
+  '/purchasing': typeof PurchasingRoute
   '/schedule': typeof ScheduleRoute
   '/work': typeof WorkRoute
   '/assets_/$assetId': typeof AssetsAssetIdRoute
+  '/parts_/$partId': typeof PartsPartIdRoute
+  '/purchasing_/$poId': typeof PurchasingPoIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/assets' | '/lifecycle' | '/schedule' | '/work' | '/assets/$assetId'
+    | '/'
+    | '/assets'
+    | '/lifecycle'
+    | '/parts'
+    | '/purchasing'
+    | '/schedule'
+    | '/work'
+    | '/assets/$assetId'
+    | '/parts/$partId'
+    | '/purchasing/$poId'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/assets' | '/lifecycle' | '/schedule' | '/work' | '/assets/$assetId'
+    | '/'
+    | '/assets'
+    | '/lifecycle'
+    | '/parts'
+    | '/purchasing'
+    | '/schedule'
+    | '/work'
+    | '/assets/$assetId'
+    | '/parts/$partId'
+    | '/purchasing/$poId'
   id:
     | '__root__'
     | '/'
     | '/assets'
     | '/lifecycle'
+    | '/parts'
+    | '/purchasing'
     | '/schedule'
     | '/work'
     | '/assets_/$assetId'
+    | '/parts_/$partId'
+    | '/purchasing_/$poId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AssetsRoute: typeof AssetsRoute
   LifecycleRoute: typeof LifecycleRoute
+  PartsRoute: typeof PartsRoute
+  PurchasingRoute: typeof PurchasingRoute
   ScheduleRoute: typeof ScheduleRoute
   WorkRoute: typeof WorkRoute
   AssetsAssetIdRoute: typeof AssetsAssetIdRoute
+  PartsPartIdRoute: typeof PartsPartIdRoute
+  PurchasingPoIdRoute: typeof PurchasingPoIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -121,6 +183,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LifecycleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parts': {
+      id: '/parts'
+      path: '/parts'
+      fullPath: '/parts'
+      preLoaderRoute: typeof PartsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/purchasing': {
+      id: '/purchasing'
+      path: '/purchasing'
+      fullPath: '/purchasing'
+      preLoaderRoute: typeof PurchasingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/schedule': {
       id: '/schedule'
       path: '/schedule'
@@ -142,6 +218,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AssetsAssetIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parts_/$partId': {
+      id: '/parts_/$partId'
+      path: '/parts/$partId'
+      fullPath: '/parts/$partId'
+      preLoaderRoute: typeof PartsPartIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/purchasing_/$poId': {
+      id: '/purchasing_/$poId'
+      path: '/purchasing/$poId'
+      fullPath: '/purchasing/$poId'
+      preLoaderRoute: typeof PurchasingPoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -149,9 +239,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AssetsRoute: AssetsRoute,
   LifecycleRoute: LifecycleRoute,
+  PartsRoute: PartsRoute,
+  PurchasingRoute: PurchasingRoute,
   ScheduleRoute: ScheduleRoute,
   WorkRoute: WorkRoute,
   AssetsAssetIdRoute: AssetsAssetIdRoute,
+  PartsPartIdRoute: PartsPartIdRoute,
+  PurchasingPoIdRoute: PurchasingPoIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

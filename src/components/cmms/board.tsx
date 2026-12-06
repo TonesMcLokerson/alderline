@@ -9,7 +9,9 @@ import {
   Stat,
 } from "@/components/cmms/bits";
 import { DowntimeChart } from "@/components/cmms/downtime-chart";
+import { PoBadge, StockFlag } from "@/components/cmms/stock-bits";
 import { dueLabel, hoursLabel, num, todayISO, addDaysISO, isOpenStatus } from "@/lib/cmms/format";
+import { isLowStock } from "@/lib/cmms/inventory";
 import { downtimeByArea, downtimeSince, meanResponseDays } from "@/lib/cmms/metrics";
 import { useCmms } from "@/lib/cmms/store";
 
@@ -18,6 +20,8 @@ export function Board() {
   const workOrders = useCmms((s) => s.workOrders);
   const plans = useCmms((s) => s.plans);
   const technicians = useCmms((s) => s.technicians);
+  const parts = useCmms((s) => s.parts);
+  const purchaseOrders = useCmms((s) => s.purchaseOrders);
   const today = todayISO();
 
   useEffect(() => {
@@ -46,6 +50,12 @@ export function Board() {
     count: workOrders.filter((wo) => wo.assignee === tech.name && isOpenStatus(wo.status)).length,
   }));
   const peak = Math.max(1, ...crew.map((row) => row.count));
+  const lowParts = parts
+    .filter(isLowStock)
+    .sort((a, b) => a.onHand - b.onHand || a.number.localeCompare(b.number));
+  const openPos = purchaseOrders.filter(
+    (po) => po.status === "draft" || po.status === "issued" || po.status === "partial",
+  );
 
   return (
     <div>
@@ -54,7 +64,7 @@ export function Board() {
         title="What cannot wait"
         lede="Down assets, open break-fixes, and maintenance that has already slipped past its date."
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Stat
           label="Not healthy"
           value={String(unhealthy)}
@@ -72,6 +82,18 @@ export function Board() {
           value={String(overduePlans.length)}
           detail="Preventive work past its date"
           tone={overduePlans.length > 0 ? "danger" : "good"}
+        />
+        <Stat
+          label="Below reorder"
+          value={String(lowParts.length)}
+          detail={lowParts.length > 0 ? "Parts at or under the min" : "Crib is above the mins"}
+          tone={lowParts.length > 0 ? "danger" : "good"}
+        />
+        <Stat
+          label="Open purchase orders"
+          value={String(openPos.length)}
+          detail="Draft, issued, or partial"
+          tone={openPos.length > 0 ? "info" : "neutral"}
         />
         <Stat
           label="Downtime, 30 days"
@@ -230,6 +252,85 @@ export function Board() {
               </li>
             ))}
           </ul>
+        </Panel>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-5">
+        <Panel className="p-4 lg:col-span-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold">Below reorder</h2>
+            <Link
+              to="/parts"
+              className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+            >
+              Parts
+            </Link>
+          </div>
+          {lowParts.length === 0 ? (
+            <div className="mt-3">
+              <EmptyNote>Every bin is above its reorder point.</EmptyNote>
+            </div>
+          ) : (
+            <ul className="mt-2">
+              {lowParts.map((part) => (
+                <li
+                  key={part.id}
+                  className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 first:border-t-0"
+                >
+                  <div className="min-w-0">
+                    <Link
+                      to="/parts/$partId"
+                      params={{ partId: part.id }}
+                      className="font-mono text-sm font-medium tracking-tight hover:text-primary"
+                    >
+                      {part.number}
+                    </Link>
+                    <p className="text-sm text-muted">
+                      {part.description} · {part.bin} · {part.onHand} on hand, min {part.minQty}
+                    </p>
+                  </div>
+                  <StockFlag part={part} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Panel className="p-4 lg:col-span-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold">Purchase orders</h2>
+            <Link
+              to="/purchasing"
+              className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+            >
+              Purchasing
+            </Link>
+          </div>
+          {openPos.length === 0 ? (
+            <div className="mt-3">
+              <EmptyNote>No draft or open order with a vendor.</EmptyNote>
+            </div>
+          ) : (
+            <ul className="mt-2">
+              {openPos.map((po) => (
+                <li
+                  key={po.id}
+                  className="flex items-center justify-between gap-3 border-t border-border py-3 first:border-t-0"
+                >
+                  <div className="min-w-0">
+                    <Link
+                      to="/purchasing/$poId"
+                      params={{ poId: po.id }}
+                      className="font-mono text-sm font-medium hover:text-primary"
+                    >
+                      {po.number}
+                    </Link>
+                    <p className="text-sm text-muted">{po.vendor}</p>
+                  </div>
+                  <PoBadge status={po.status} />
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
       </div>
     </div>

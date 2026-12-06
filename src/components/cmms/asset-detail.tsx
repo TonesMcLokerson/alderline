@@ -9,6 +9,7 @@ import {
   Panel,
   RecBadge,
 } from "@/components/cmms/bits";
+import { StockFlag } from "@/components/cmms/stock-bits";
 import { conditionTone, lifeTone } from "@/lib/cmms/bands";
 import { Button } from "@/components/ui/button";
 import { WoCard } from "@/components/cmms/wo-card";
@@ -239,6 +240,11 @@ export function AssetDetail({ assetId }: { assetId: string }) {
       </Panel>
 
       <section className="mt-6">
+        <h2 className="text-base font-semibold">Parts that fit</h2>
+        <FittingParts assetId={asset.id} />
+      </section>
+
+      <section className="mt-6">
         <h2 className="text-base font-semibold">Plans</h2>
         {plans.length === 0 ? (
           <div className="mt-3">
@@ -274,5 +280,41 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         </div>
       </section>
     </div>
+  );
+}
+
+function FittingParts({ assetId }: { assetId: string }) {
+  const catalog = useCmms((s) => s.parts);
+  const parts = catalog.filter((part) => part.assetIds.includes(assetId));
+  if (parts.length === 0) {
+    return (
+      <div className="mt-3">
+        <EmptyNote>No storeroom part is linked to this asset.</EmptyNote>
+      </div>
+    );
+  }
+  return (
+    <ul className="mt-3 overflow-hidden rounded-lg border border-border bg-surface shadow-panel">
+      {parts.map((part) => (
+        <li
+          key={part.id}
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-b-0"
+        >
+          <div>
+            <Link
+              to="/parts/$partId"
+              params={{ partId: part.id }}
+              className="font-mono text-sm font-medium hover:text-primary"
+            >
+              {part.number}
+            </Link>
+            <p className="text-sm text-muted">
+              {part.description} · {part.bin} · {part.onHand} on hand
+            </p>
+          </div>
+          <StockFlag part={part} />
+        </li>
+      ))}
+    </ul>
   );
 }
