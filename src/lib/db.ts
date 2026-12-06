@@ -5,16 +5,14 @@ export type DbSource = "neon" | "pglite";
 
 // An empty/whitespace DATABASE_URL (an easy misconfig in deploy UIs) must mean
 // "unset" — otherwise production would silently run on the PGLite fallback.
-const rawDatabaseUrl =
-  typeof process !== "undefined" ? process.env.DATABASE_URL : undefined;
-const databaseUrl =
-  rawDatabaseUrl && rawDatabaseUrl.trim() ? rawDatabaseUrl : undefined;
+const rawDatabaseUrl = typeof process !== "undefined" ? process.env.DATABASE_URL : undefined;
+const databaseUrl = rawDatabaseUrl && rawDatabaseUrl.trim() ? rawDatabaseUrl : undefined;
 
 /**
- * Active backend: real **Neon** when `DATABASE_URL` is set (deployed / configured
- * sandbox), otherwise a local embedded **PGLite** (Postgres compiled to WASM) so
- * the app has a working database even with nothing configured — the live preview
- * included. Swap in Neon later by just setting `DATABASE_URL`; no code changes.
+ * Active backend: hosted **Postgres** when `DATABASE_URL` is set (production on
+ * Vercel + Neon, or any other Postgres), otherwise a **file-backed PGLite**
+ * database for local development so `npm run dev` needs no account.
+ * Set `ALDERLINE_DATA_DIR=memory` to keep that local database in memory only.
  */
 export const dbSource: DbSource = databaseUrl ? "neon" : "pglite";
 
@@ -27,14 +25,8 @@ export const dbSource: DbSource = databaseUrl ? "neon" : "pglite";
  *   const rows2 = await sql.query("select * from todos where id = $1", [id]);
  */
 export interface Sql {
-  <T = Record<string, unknown>>(
-    strings: TemplateStringsArray,
-    ...values: unknown[]
-  ): Promise<T[]>;
-  query<T = Record<string, unknown>>(
-    text: string,
-    params?: unknown[],
-  ): Promise<T[]>;
+  <T = Record<string, unknown>>(strings: TemplateStringsArray, ...values: unknown[]): Promise<T[]>;
+  query<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<T[]>;
 }
 
 /**
@@ -46,8 +38,10 @@ export interface Sql {
  */
 const globalRef = globalThis as typeof globalThis & {
   __pgSqlPromise__?: Promise<Sql>;
+  __pgPool__?: import("pg").Pool;
   __pgliteInstance__?: Promise<import("@electric-sql/pglite").PGlite>;
   __pgliteMigrateChain__?: Promise<void>;
+  __sqlTxChain__?: Promise<void>;
 };
 
 /**
@@ -94,6 +88,7 @@ function createNeonSql(): Promise<Sql> {
     types.setTypeParser(OID_DATE, identity);
     types.setTypeParser(OID_INTERVAL, identity);
     const pool = new Pool({ connectionString: databaseUrl });
+    globalRef.__pgPool__ = pool;
     return toSql(async <T>(text: string, params: unknown[]) => {
       const res = await pool.query(text, params);
       return res.rows as T[];
@@ -105,19 +100,30 @@ function createNeonSql(): Promise<Sql> {
   return globalRef.__pgSqlPromise__;
 }
 
+async function pgliteDataDir(): Promise<string | undefined> {
+  const raw = process.env.ALDERLINE_DATA_DIR?.trim();
+  if (raw === "memory") return undefined;
+  const { mkdirSync } = await import("node:fs");
+  const { isAbsolute, join } = await import("node:path");
+  const dir = raw && raw.length > 0 ? raw : join(process.cwd(), "data", "alderline");
+  const abs = isAbsolute(dir) ? dir : join(process.cwd(), dir);
+  mkdirSync(abs, { recursive: true });
+  return abs;
+}
+
 async function createPgliteSql(): Promise<Sql> {
-  // Embedded Postgres, imported on demand so it never loads on the Neon path.
-  // One in-memory instance per process, shared across HMR module instances, so
-  // data survives source edits (it resets on dev-server restart).
+  // Embedded Postgres for local development. Persisted under data/alderline
+  // unless ALDERLINE_DATA_DIR=memory. Never used on Vercel: that filesystem
+  // does not keep plant data.
   globalRef.__pgliteInstance__ ??= (async () => {
     const { PGlite } = await import("@electric-sql/pglite");
-    const pg = new PGlite({
-      parsers: {
-        [OID_INT8]: Number,
-        [OID_DATE]: identity,
-        [OID_INTERVAL]: identity,
-      },
-    });
+    const dataDir = await pgliteDataDir();
+    const parsers = {
+      [OID_INT8]: Number,
+      [OID_DATE]: identity,
+      [OID_INTERVAL]: identity,
+    };
+    const pg = dataDir ? new PGlite(dataDir, { parsers }) : new PGlite({ parsers });
     await pg.waitReady;
     await pg.exec(
       "create table if not exists _migrations (name text primary key, applied_at timestamptz not null default now())",
@@ -142,9 +148,7 @@ async function createPgliteSql(): Promise<Sql> {
       import: "default",
       eager: true,
     }) as Record<string, string>;
-    const doneRows = await pg.query<{ name: string }>(
-      "select name from _migrations",
-    );
+    const doneRows = await pg.query<{ name: string }>("select name from _migrations");
     const done = doneRows.rows.map((r) => r.name);
     for (const { name, path } of pendingMigrations(Object.keys(migrations), done)) {
       // Apply + record atomically (parity with scripts/migrate.mjs) so a failed
@@ -176,7 +180,66 @@ async function createSql(): Promise<Sql> {
         "or a server route loader, never from client code.",
     );
   }
+  if (!databaseUrl && process.env.VERCEL) {
+    throw new Error(
+      "Alderline is running on Vercel without DATABASE_URL. In the Vercel project, set DATABASE_URL to the Neon pooled connection string. The local file database cannot keep plant data on Vercel.",
+    );
+  }
   return dbSource === "neon" ? createNeonSql() : createPgliteSql();
+}
+
+async function transact<T>(fn: (sql: Sql) => Promise<T>): Promise<T> {
+  await getSql();
+  if (dbSource === "neon") {
+    const pool = globalRef.__pgPool__;
+    if (!pool) throw new Error("Postgres pool is not ready");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const sql = toSql(async <TRow>(text: string, params: unknown[]) => {
+        const res = await client.query(text, params);
+        return res.rows as TRow[];
+      });
+      const value = await fn(sql);
+      await client.query("COMMIT");
+      return value;
+    } catch (err) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // Keep the original error when the connection is already dead.
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+  const pg = await globalRef.__pgliteInstance__;
+  if (!pg) throw new Error("PGLite instance failed to initialize");
+  return pg.transaction(async (tx) => {
+    const sql = toSql(async <TRow>(text: string, params: unknown[]) => {
+      const result = await tx.query<TRow>(text, params);
+      return result.rows;
+    });
+    return fn(sql);
+  });
+}
+
+/**
+ * Run `fn` inside one database transaction. Calls are serialized in this
+ * process. On hosted Postgres the row lock inside the ledger transaction also
+ * covers two server instances at once.
+ */
+export function withTransaction<T>(fn: (sql: Sql) => Promise<T>): Promise<T> {
+  const run = (globalRef.__sqlTxChain__ ?? Promise.resolve()).then(
+    () => transact(fn),
+    () => transact(fn),
+  );
+  globalRef.__sqlTxChain__ = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 /**

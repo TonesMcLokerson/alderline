@@ -63,8 +63,8 @@ export function PoDetail({ poId }: { poId: string }) {
     po.status === "draft" ||
     (po.status === "issued" && po.lines.every((line) => line.qtyReceived === 0));
 
-  function run(action: () => string | null, ok: string) {
-    const message = action();
+  async function run(action: () => Promise<string | null>, ok: string) {
+    const message = await action();
     if (message) {
       setError(message);
       return;
@@ -97,14 +97,20 @@ export function PoDetail({ poId }: { poId: string }) {
             Print order
           </Button>
           {po.status === "draft" ? (
-            <Button onClick={() => run(() => issuePurchaseOrder(po.id), `Issued ${po.number}`)}>
+            <Button
+              onClick={() => {
+                void run(() => issuePurchaseOrder(po.id), `Issued ${po.number}`);
+              }}
+            >
               Issue to vendor
             </Button>
           ) : null}
           {canClose && po.status !== "draft" ? (
             <Button
               variant="secondary"
-              onClick={() => run(() => closePurchaseOrder(po.id), `Closed ${po.number}`)}
+              onClick={() => {
+                void run(() => closePurchaseOrder(po.id), `Closed ${po.number}`);
+              }}
             >
               {po.status === "received" ? "Close" : "Close short"}
             </Button>
@@ -112,7 +118,9 @@ export function PoDetail({ poId }: { poId: string }) {
           {canCancel ? (
             <Button
               variant="ghost"
-              onClick={() => run(() => cancelPurchaseOrder(po.id), `Cancelled ${po.number}`)}
+              onClick={() => {
+                void run(() => cancelPurchaseOrder(po.id), `Cancelled ${po.number}`);
+              }}
             >
               Cancel
             </Button>
@@ -183,7 +191,9 @@ export function PoDetail({ poId }: { poId: string }) {
                           <button
                             type="button"
                             className="mt-1 text-sm font-medium text-primary print:hidden"
-                            onClick={() => removeDraftLine(po.id, line.id)}
+                            onClick={() => {
+                              void removeDraftLine(po.id, line.id);
+                            }}
                           >
                             Remove
                           </button>
@@ -228,7 +238,7 @@ export function PoDetail({ poId }: { poId: string }) {
           className="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4 shadow-panel print:hidden sm:grid-cols-[1fr_8rem_auto]"
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => addDraftLine(po.id, partId, Number(qty)), "Line added");
+            void run(() => addDraftLine(po.id, partId, Number(qty)), "Line added");
           }}
         >
           <label className="grid gap-1.5 text-sm">
@@ -265,7 +275,7 @@ export function PoDetail({ poId }: { poId: string }) {
           className="mt-4 rounded-lg border border-border bg-surface p-4 shadow-panel print:hidden"
           onSubmit={(e) => {
             e.preventDefault();
-            run(
+            void run(
               () =>
                 receivePurchaseOrder(
                   po.id,

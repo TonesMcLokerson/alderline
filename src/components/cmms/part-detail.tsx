@@ -107,14 +107,16 @@ export function PartDetail({ partId }: { partId: string }) {
             className="mt-4 grid gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              const message = adjustStock(part.id, Number(delta), note);
-              if (message) {
-                setError(message);
-                return;
-              }
-              setDelta("");
-              setNote("");
-              setError("");
+              void (async () => {
+                const message = await adjustStock(part.id, Number(delta), note);
+                if (message) {
+                  setError(message);
+                  return;
+                }
+                setDelta("");
+                setNote("");
+                setError("");
+              })();
             }}
           >
             <h3 className="text-sm font-semibold">Adjust the count</h3>
@@ -233,11 +235,10 @@ export function PartDetail({ partId }: { partId: string }) {
                     </p>
                     <p>
                       <span className="font-medium">{REASON[move.reason]}</span>
-                      <span className="text-muted"> · {move.note}</span>
-                      {wo ? (
-                        <span className="text-muted"> · {wo.number}</span>
-                      ) : po ? (
-                        <span className="text-muted"> · {po.number}</span>
+                      {wo ? <span className="text-muted"> · {wo.number}</span> : null}
+                      {po ? <span className="text-muted"> · {po.number}</span> : null}
+                      {move.note && move.note !== wo?.number && move.note !== po?.number ? (
+                        <span className="text-muted"> · {move.note}</span>
                       ) : null}
                     </p>
                   </li>

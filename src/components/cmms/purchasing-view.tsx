@@ -56,12 +56,14 @@ export function PurchasingView() {
             <Button
               variant="secondary"
               onClick={() => {
-                const ids = draftLowStock();
-                toast(
-                  ids.length
-                    ? `Drafted ${ids.length} ${ids.length === 1 ? "order" : "orders"}`
-                    : "Nothing new to draft",
-                );
+                void (async () => {
+                  const ids = await draftLowStock();
+                  toast(
+                    ids.length
+                      ? `Drafted ${ids.length} ${ids.length === 1 ? "order" : "orders"}`
+                      : "Nothing new to draft",
+                  );
+                })();
               }}
             >
               Draft from low stock
@@ -157,20 +159,22 @@ function NewPoDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
         className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          const lines = includeLow
-            ? low.map((part) => ({
-                partId: part.id,
-                qty: reorderBuyQty(part),
-                unitCost: part.unitCost,
-              }))
-            : [];
-          const created = createPurchaseOrder({ vendor, notes, lines });
-          if ("error" in created) {
-            setError(created.error);
-            return;
-          }
-          onClose();
-          void navigate({ to: "/purchasing/$poId", params: { poId: created.id } });
+          void (async () => {
+            const lines = includeLow
+              ? low.map((part) => ({
+                  partId: part.id,
+                  qty: reorderBuyQty(part),
+                  unitCost: part.unitCost,
+                }))
+              : [];
+            const created = await createPurchaseOrder({ vendor, notes, lines });
+            if ("error" in created) {
+              setError(created.error);
+              return;
+            }
+            onClose();
+            void navigate({ to: "/purchasing/$poId", params: { poId: created.id } });
+          })();
         }}
       >
         <label className="grid gap-1.5 text-sm">

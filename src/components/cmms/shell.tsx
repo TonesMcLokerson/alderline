@@ -126,9 +126,17 @@ export function Shell({ children }: { children: ReactNode }) {
   const [confirmRestore, setConfirmRestore] = useState(false);
   const restore = useCmms((s) => s.restoreSample);
   const openComposer = useCmms((s) => s.openComposer);
+  const ready = useCmms((s) => s.ready);
+  const loadError = useCmms((s) => s.loadError);
+  const importOffer = useCmms((s) => s.importOffer);
+  const customized = useCmms((s) => s.customized);
+  const dismissImport = useCmms((s) => s.dismissImport);
+  const importBrowserCopy = useCmms((s) => s.importBrowserCopy);
+  const [confirmImport, setConfirmImport] = useState(false);
+  const [importError, setImportError] = useState("");
 
   useEffect(() => {
-    void useCmms.persist.rehydrate();
+    return useCmms.getState().startSync();
   }, []);
 
   return (
@@ -158,7 +166,8 @@ export function Shell({ children }: { children: ReactNode }) {
             New work order
           </Button>
           <p className="text-xs leading-relaxed text-rail-muted">
-            Sample mill. Changes stay in this browser.
+            Shared plant ledger on this server. Anyone with the address sees the same orders and
+            stock.
           </p>
           <button
             type="button"
@@ -209,9 +218,56 @@ export function Shell({ children }: { children: ReactNode }) {
           tabIndex={-1}
           className="mx-auto w-full max-w-7xl px-4 py-5 outline-none md:px-6 md:py-6 lg:px-8 lg:py-7 print:max-w-none print:bg-white print:p-0"
         >
-          {children}
+          {loadError ? (
+            <p className="mb-4 text-sm text-danger" role="alert">
+              {loadError}
+            </p>
+          ) : null}
+          {importOffer ? (
+            <div className="mb-4 rounded-lg border border-border bg-surface p-4 shadow-panel print:hidden">
+              <h2 className="text-base font-semibold">This browser has a private copy</h2>
+              <p className="mt-1 text-sm text-muted">
+                Older Alderline saved the plant in this browser only. You can copy it onto the
+                shared ledger once, or leave the shared plant as it is. The private copy stays in
+                this browser either way.
+              </p>
+              {importError ? (
+                <p className="mt-2 text-sm text-danger" role="alert">
+                  {importError}
+                </p>
+              ) : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  onClick={() => {
+                    if (customized) {
+                      setConfirmImport(true);
+                      return;
+                    }
+                    void importBrowserCopy(false).then((message) => {
+                      if (message) {
+                        setImportError(message);
+                        setConfirmImport(true);
+                      }
+                    });
+                  }}
+                >
+                  Use this browser&apos;s copy
+                </Button>
+                <Button variant="secondary" onClick={dismissImport}>
+                  Keep the shared plant
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          {ready ? (
+            children
+          ) : (
+            <p className="text-sm text-muted">Loading the shared plant ledger…</p>
+          )}
           <div className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-4 print:hidden lg:hidden">
-            <p className="text-xs text-muted">Sample mill. Changes stay in this browser.</p>
+            <p className="text-xs text-muted">
+              Shared plant ledger. Anyone with the address sees the same orders and stock.
+            </p>
             <button
               type="button"
               className="min-h-11 shrink-0 text-sm font-medium text-primary"
@@ -228,7 +284,7 @@ export function Shell({ children }: { children: ReactNode }) {
         open={confirmRestore}
         onOpenChange={setConfirmRestore}
         title="Restore the sample plant?"
-        description="Work orders, parts, purchase orders, meter readings, and status changes you made here will be replaced with the original River Works set."
+        description="This replaces the shared plant everyone sees — work orders, parts, purchase orders, and meter readings — with the original River Works sample."
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirmRestore(false)}>
@@ -237,11 +293,36 @@ export function Shell({ children }: { children: ReactNode }) {
             <Button
               variant="danger"
               onClick={() => {
-                restore();
-                setConfirmRestore(false);
+                void restore().then(() => setConfirmRestore(false));
               }}
             >
               Restore sample
+            </Button>
+          </>
+        }
+      >
+        {null}
+      </Modal>
+      <Modal
+        open={confirmImport}
+        onOpenChange={setConfirmImport}
+        title="Replace the shared plant?"
+        description="Everyone else using this server will see this browser's orders, parts, and purchase orders instead of what is there now."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmImport(false)}>
+              Keep the shared plant
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                void importBrowserCopy(true).then((message) => {
+                  if (message) setImportError(message);
+                  else setConfirmImport(false);
+                });
+              }}
+            >
+              Replace it
             </Button>
           </>
         }

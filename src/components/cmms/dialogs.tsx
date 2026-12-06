@@ -43,7 +43,7 @@ export function ComposerDialog() {
 
   if (!composer) return null;
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!assetId) {
       setError("Choose an asset.");
@@ -57,7 +57,7 @@ export function ComposerDialog() {
       setError("Set a due date.");
       return;
     }
-    const id = create({
+    const id = await create({
       assetId,
       type,
       priority,
@@ -251,10 +251,10 @@ export function CompleteDialog() {
 
   if (!wo) return null;
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!wo) return;
-    complete(wo.id, {
+    await complete(wo.id, {
       laborHours: Math.max(0, Number(labor) || 0),
       downtimeHours: Math.max(0, Number(down) || 0),
       partsCost: Math.max(0, Number(parts) || 0),
