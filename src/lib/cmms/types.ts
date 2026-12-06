@@ -250,6 +250,12 @@ export type DowntimeEvent = {
   woId?: string;
 };
 
+export type CapitalNote = {
+  assetId: string;
+  note: string;
+  targetYear?: number;
+};
+
 export type Technician = {
   id: string;
   name: string;

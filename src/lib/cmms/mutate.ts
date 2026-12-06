@@ -74,6 +74,7 @@ export function emptyLedger(): LedgerData {
     downtimeEvents: [],
     checklistTemplates: [],
     checklistRuns: [],
+    capitalNotes: [],
     nextWo: 1,
     nextPo: 1,
     nextSlip: 1,
@@ -112,6 +113,7 @@ export function ledgerFromUnknown(raw: unknown): LedgerData | null {
     downtimeEvents: Array.isArray(data.downtimeEvents) ? data.downtimeEvents : [],
     checklistTemplates: Array.isArray(data.checklistTemplates) ? data.checklistTemplates : [],
     checklistRuns: Array.isArray(data.checklistRuns) ? data.checklistRuns : [],
+    capitalNotes: Array.isArray(data.capitalNotes) ? data.capitalNotes : [],
     nextWo: typeof data.nextWo === "number" ? data.nextWo : fresh.nextWo,
     nextPo: typeof data.nextPo === "number" ? data.nextPo : fresh.nextPo,
     nextSlip: typeof data.nextSlip === "number" ? data.nextSlip : fresh.nextSlip,
@@ -903,6 +905,28 @@ export function setFailureCodeActive(
     {
       ...data,
       failureCodes: data.failureCodes.map((item) => (item.id === id ? { ...item, active } : item)),
+    },
+    null,
+  );
+}
+
+export function saveCapitalNote(
+  data: LedgerData,
+  input: { assetId: string; note: string; targetYear?: number },
+): Mutation<null> {
+  if (!data.assets.some((asset) => asset.id === input.assetId)) {
+    return fail(data, "That asset is not on the register.");
+  }
+  const note = input.note.trim();
+  const targetYear = input.targetYear && input.targetYear > 1990 ? input.targetYear : undefined;
+  const next = { assetId: input.assetId, note, ...(targetYear ? { targetYear } : {}) };
+  const exists = data.capitalNotes.some((item) => item.assetId === input.assetId);
+  return ok(
+    {
+      ...data,
+      capitalNotes: exists
+        ? data.capitalNotes.map((item) => (item.assetId === input.assetId ? next : item))
+        : [...data.capitalNotes, next],
     },
     null,
   );
