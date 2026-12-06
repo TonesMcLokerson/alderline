@@ -204,6 +204,17 @@ export type PmPlan = {
   lastMeter?: number;
 };
 
+export type DowntimeEvent = {
+  id: string;
+  assetId: string;
+  /** ISO time. */
+  start: string;
+  end?: string;
+  planned: boolean;
+  reason: string;
+  woId?: string;
+};
+
 export type Technician = {
   id: string;
   name: string;

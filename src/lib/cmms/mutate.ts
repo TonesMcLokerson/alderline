@@ -7,6 +7,7 @@ import { seed } from "@/lib/cmms/seed";
 import type {
   AssetStatus,
   CloseWoInput,
+  DowntimeEvent,
   FailureCodeKind,
   MeterUnit,
   PmTrigger,
@@ -68,6 +69,7 @@ export function emptyLedger(): LedgerData {
     failureCodes: defaultFailureCodes(),
     meters: [],
     meterReadings: [],
+    downtimeEvents: [],
     nextWo: 1,
     nextPo: 1,
     nextSlip: 1,
@@ -103,6 +105,7 @@ export function ledgerFromUnknown(raw: unknown): LedgerData | null {
         : fresh.failureCodes,
     meters: Array.isArray(data.meters) ? data.meters : [],
     meterReadings: Array.isArray(data.meterReadings) ? data.meterReadings : [],
+    downtimeEvents: Array.isArray(data.downtimeEvents) ? data.downtimeEvents : [],
     nextWo: typeof data.nextWo === "number" ? data.nextWo : fresh.nextWo,
     nextPo: typeof data.nextPo === "number" ? data.nextPo : fresh.nextPo,
     nextSlip: typeof data.nextSlip === "number" ? data.nextSlip : fresh.nextSlip,
@@ -896,6 +899,49 @@ export function setFailureCodeActive(
       failureCodes: data.failureCodes.map((item) => (item.id === id ? { ...item, active } : item)),
     },
     null,
+  );
+}
+
+export function logDowntime(
+  data: LedgerData,
+  input: {
+    assetId: string;
+    start: string;
+    end?: string;
+    planned: boolean;
+    reason: string;
+    woId?: string;
+  },
+): Mutation<string> {
+  if (!data.assets.some((asset) => asset.id === input.assetId)) {
+    return fail(data, "That asset is not on the register.");
+  }
+  const reason = input.reason.trim();
+  if (reason.length < 2) return fail(data, "Give the downtime a reason.");
+  if (!input.start) return fail(data, "Enter when it started.");
+  if (input.end && Date.parse(input.end) <= Date.parse(input.start)) {
+    return fail(data, "The end has to be after the start.");
+  }
+  if (input.woId && !data.workOrders.some((wo) => wo.id === input.woId)) {
+    return fail(data, "That work order is not in the ledger.");
+  }
+  const id = `dt-${data.nextSlip}`;
+  const event: DowntimeEvent = {
+    id,
+    assetId: input.assetId,
+    start: input.start,
+    planned: input.planned,
+    reason,
+    ...(input.end ? { end: input.end } : {}),
+    ...(input.woId ? { woId: input.woId } : {}),
+  };
+  return ok(
+    {
+      ...data,
+      nextSlip: data.nextSlip + 1,
+      downtimeEvents: [...data.downtimeEvents, event],
+    },
+    id,
   );
 }
 

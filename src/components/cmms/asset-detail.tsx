@@ -13,6 +13,7 @@ import {
 import { StockFlag } from "@/components/cmms/stock-bits";
 import { conditionTone, lifeTone } from "@/lib/cmms/bands";
 import { Button } from "@/components/ui/button";
+import { DowntimePanel } from "@/components/cmms/downtime-panel";
 import { MetersPanel } from "@/components/cmms/meters-panel";
 import { WoCard } from "@/components/cmms/wo-card";
 import { dueLabel, hoursLabel, money, num, prettyDate, todayISO } from "@/lib/cmms/format";
@@ -462,6 +463,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
       </section>
 
       <MetersPanel assetId={asset.id} />
+      <DowntimePanel assetId={asset.id} />
 
       <section className="mt-6">
         <h2 className="text-base font-semibold">Plans</h2>

@@ -7,6 +7,7 @@ import type {
   PurchaseOrder,
   StockMove,
   Technician,
+  DowntimeEvent,
   WorkOrder,
 } from "@/lib/cmms/types";
 
@@ -1346,6 +1347,25 @@ export function seed() {
       { id: "mr-2", meterId: "m-rm-03", value: 120480, at: iso(-20), by: "Mara Ellison" },
       { id: "mr-3", meterId: "m-rm-03", value: 120900, at: iso(-2), by: "Devon Cho" },
     ],
+    downtimeEvents: [
+      {
+        id: "dt-ef-bearing",
+        assetId: "ef-01",
+        start: `${iso(-40)}T06:00:00Z`,
+        end: `${iso(-40)}T15:00:00Z`,
+        planned: false,
+        reason: "Tilt pin and bushings",
+        woId: "wo-18390",
+      },
+      {
+        id: "dt-ac-planned",
+        assetId: "ac-01",
+        start: `${iso(-12)}T08:00:00Z`,
+        end: `${iso(-12)}T12:00:00Z`,
+        planned: true,
+        reason: "Oil sample window",
+      },
+    ] as DowntimeEvent[],
     nextWo: 18435,
     nextPo: 4419,
     nextSlip: 22,
