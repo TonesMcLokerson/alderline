@@ -87,6 +87,10 @@ The sample plant is arranged as River Works, then area, then line, then the mach
 
 Open work, overdue work, PM compliance, and parts and labor cost on an asset page add up everything underneath that node. Choose "This node only" to ignore the children. Work orders, the preventive schedule, and the parts list can filter to a node and its children. Admin and Planner can add assets, edit them, and move a branch. Everyone else can look.
 
+### Dispatch
+
+The dispatch board shows one shift: who is on it, how many open orders each person has, and the unassigned backlog by priority. Planners assign from that list. A technician opens the same page and sees only their own open work. Assigning is checked on the server.
+
 ### Checklists
 
 A planner can attach a checklist to a preventive plan: pass or fail, a number with limits, or a note. The technician fills it in on the work order. A failed item opens a follow-up break-fix order in one tap. Saved lists stay on that order. An existing plant starts with no checklists. The sample lube route is only on a fresh or restored sample.
@@ -117,6 +121,7 @@ The URL is on the internet, but the ledger itself now requires a password. Still
 | `/assets`         | Asset tree (site, area, line, machine, component) and the machine register                           |
 | `/assets/$id`     | One asset: breadcrumbs, roll-ups for the branch, condition, plans, work history                      |
 | `/work`           | Work orders. Issue storeroom parts onto an open order                                                |
+| `/dispatch`       | Shift board: who is on, their open load, and unassigned work                                         |
 | `/parts`          | Spare parts crib: bins, reorder points, stock history                                                |
 | `/parts/$id`      | One part: quantity, assets it fits, adjustments                                                      |
 | `/purchasing`     | Purchase orders                                                                                      |

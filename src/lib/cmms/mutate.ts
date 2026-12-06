@@ -908,6 +908,19 @@ export function setFailureCodeActive(
   );
 }
 
+export function assignWorkOrder(data: LedgerData, id: string, assignee: string): Mutation<null> {
+  const name = assignee.trim();
+  if (!name) return fail(data, "Choose a person.");
+  if (!data.workOrders.some((wo) => wo.id === id)) return fail(data, "That work order is not in the ledger.");
+  return ok(
+    {
+      ...data,
+      workOrders: data.workOrders.map((wo) => (wo.id === id ? { ...wo, assignee: name } : wo)),
+    },
+    null,
+  );
+}
+
 export function saveChecklistTemplate(
   data: LedgerData,
   input: { name: string; items: CheckItem[] },
