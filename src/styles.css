@@ -9,28 +9,33 @@
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --color-bg: #e8e6e1;
-  --color-surface: #f6f5f2;
-  --color-surface-2: #e2e0da;
-  --color-fg: #1a1c1e;
-  --color-muted: #4e555a;
-  --color-border: #d4d1c9;
-  --color-primary: #1e3344;
-  --color-primary-fg: #f6f5f2;
-  --color-danger: #7a2e28;
-  --color-warn: #6f4e1e;
-  --color-good: #24523d;
-  --color-danger-bg: #f4e8e6;
-  --color-warn-bg: #f3ecdf;
-  --color-good-bg: #e5efe9;
-  --color-info-bg: #e7eef2;
+  --color-bg: #e7ebef;
+  --color-surface: #fbfcfd;
+  --color-surface-2: #eef2f5;
+  --color-fg: #12181d;
+  --color-muted: #3e4c57;
+  --color-border: #d3dbe1;
+  --color-primary: #17364a;
+  --color-primary-fg: #f4f7f8;
+  --color-danger: #8a2a22;
+  --color-warn: #7a4a12;
+  --color-good: #1a5c3e;
+  --color-danger-bg: #f8e4e1;
+  --color-warn-bg: #f8efdc;
+  --color-good-bg: #e3f2ea;
+  --color-info-bg: #e4eef5;
+  --color-rail: #121c24;
+  --color-rail-fg: #eef3f6;
+  --color-rail-muted: #a9b9c4;
+  --color-rail-active: #1d313d;
+  --color-accent: #d4a656;
 
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.5rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.75rem;
 
-  --shadow-panel: 0 1px 0 rgb(26 28 30 / 0.04), 0 16px 40px rgb(26 28 30 / 0.05);
+  --shadow-panel: 0 1px 0 rgb(18 24 29 / 0.05), 0 12px 32px rgb(18 24 29 / 0.06);
 }
 
 @layer base {
@@ -75,6 +80,11 @@
     accent-color: var(--color-primary);
     width: 1.05rem;
     height: 1.05rem;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
 }
 

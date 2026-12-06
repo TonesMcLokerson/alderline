@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { controlClass } from "@/components/cmms/bits";
+import { cn } from "@/lib/utils";
 import { addDaysISO, todayISO } from "@/lib/cmms/format";
 import { useCmms } from "@/lib/cmms/store";
 import { AREAS, FAILURE_CODES, type Priority, type WoType } from "@/lib/cmms/types";
@@ -84,11 +85,25 @@ export function ComposerDialog() {
       }}
       title="New work order"
       description="Break-fix, inspection, or a one-off preventive job."
+      footer={
+        <>
+          <Button variant="secondary" onClick={close}>
+            Cancel
+          </Button>
+          <Button type="submit" form="new-work-order">
+            Open order
+          </Button>
+        </>
+      }
     >
-      <form className="grid gap-3" onSubmit={submit}>
+      <form id="new-work-order" className="grid gap-3" onSubmit={submit}>
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Asset</span>
-          <select className={controlClass} value={assetId} onChange={(e) => setAssetId(e.target.value)}>
+          <select
+            className={controlClass}
+            value={assetId}
+            onChange={(e) => setAssetId(e.target.value)}
+          >
             {grouped.map((g) => (
               <optgroup key={g.area} label={g.area}>
                 {g.items.map((a) => (
@@ -119,7 +134,11 @@ export function ComposerDialog() {
           </label>
           <label className="grid gap-1.5 text-sm">
             <span className="font-medium">Priority</span>
-            <select className={controlClass} value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+            <select
+              className={controlClass}
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as Priority)}
+            >
               <option value="emergency">Emergency</option>
               <option value="high">High</option>
               <option value="medium">Medium</option>
@@ -129,12 +148,17 @@ export function ComposerDialog() {
         </div>
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Title</span>
-          <input className={controlClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What failed, or what to do" />
+          <input
+            className={controlClass}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="What failed, or what to do"
+          />
         </label>
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">What the crew should know</span>
           <textarea
-            className={`${controlClass} h-24 py-2`}
+            className={cn(controlClass, "h-24 py-2")}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Symptoms, interlocks, access"
@@ -143,7 +167,11 @@ export function ComposerDialog() {
         {type === "corrective" ? (
           <label className="grid gap-1.5 text-sm">
             <span className="font-medium">Failure code</span>
-            <select className={controlClass} value={failureCode} onChange={(e) => setFailureCode(e.target.value)}>
+            <select
+              className={controlClass}
+              value={failureCode}
+              onChange={(e) => setFailureCode(e.target.value)}
+            >
               {FAILURE_CODES.map((f) => (
                 <option key={f.code} value={f.code}>
                   {f.code} · {f.label}
@@ -155,7 +183,11 @@ export function ComposerDialog() {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1.5 text-sm">
             <span className="font-medium">Assignee</span>
-            <select className={controlClass} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+            <select
+              className={controlClass}
+              value={assignee}
+              onChange={(e) => setAssignee(e.target.value)}
+            >
               {technicians.map((t) => (
                 <option key={t.id} value={t.name}>
                   {t.name} · {t.trade}
@@ -165,12 +197,21 @@ export function ComposerDialog() {
           </label>
           <label className="grid gap-1.5 text-sm">
             <span className="font-medium">Due</span>
-            <input className={controlClass} type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+            <input
+              className={controlClass}
+              type="date"
+              value={dueAt}
+              onChange={(e) => setDueAt(e.target.value)}
+            />
           </label>
         </div>
         {type === "corrective" ? (
           <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={takeDown} onChange={(e) => setTakeDown(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={takeDown}
+              onChange={(e) => setTakeDown(e.target.checked)}
+            />
             <span>Mark the asset degraded, or down if this is an emergency</span>
           </label>
         ) : null}
@@ -179,12 +220,6 @@ export function ComposerDialog() {
             {error}
           </p>
         ) : null}
-        <div className="flex flex-wrap justify-end gap-2 pt-1">
-          <Button variant="secondary" onClick={close}>
-            Cancel
-          </Button>
-          <Button type="submit">Open order</Button>
-        </div>
       </form>
     </Modal>
   );
@@ -237,36 +272,63 @@ export function CompleteDialog() {
       }}
       title={`Close ${wo.number}`}
       description={wo.title}
+      footer={
+        <>
+          <Button variant="secondary" onClick={close}>
+            Back
+          </Button>
+          <Button type="submit" form="close-work-order">
+            Complete order
+          </Button>
+        </>
+      }
     >
-      <form className="grid gap-3" onSubmit={submit}>
+      <form id="close-work-order" className="grid gap-3" onSubmit={submit}>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="grid gap-1.5 text-sm">
             <span className="font-medium">Labor hours</span>
-            <input className={controlClass} inputMode="decimal" value={labor} onChange={(e) => setLabor(e.target.value)} />
+            <input
+              className={controlClass}
+              inputMode="decimal"
+              value={labor}
+              onChange={(e) => setLabor(e.target.value)}
+            />
           </label>
           <label className="grid gap-1.5 text-sm">
             <span className="font-medium">Downtime hours</span>
-            <input className={controlClass} inputMode="decimal" value={down} onChange={(e) => setDown(e.target.value)} />
+            <input
+              className={controlClass}
+              inputMode="decimal"
+              value={down}
+              onChange={(e) => setDown(e.target.value)}
+            />
           </label>
           <label className="grid gap-1.5 text-sm">
             <span className="font-medium">Parts cost</span>
-            <input className={controlClass} inputMode="decimal" value={parts} onChange={(e) => setParts(e.target.value)} />
+            <input
+              className={controlClass}
+              inputMode="decimal"
+              value={parts}
+              onChange={(e) => setParts(e.target.value)}
+            />
           </label>
         </div>
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Close-out note</span>
-          <textarea className={`${controlClass} h-24 py-2`} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea
+            className={cn(controlClass, "h-24 py-2")}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
         </label>
         <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={returnToService} onChange={(e) => setReturnToService(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={returnToService}
+            onChange={(e) => setReturnToService(e.target.checked)}
+          />
           <span>Return {asset?.tag ?? "asset"} to running</span>
         </label>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={close}>
-            Back
-          </Button>
-          <Button type="submit">Complete order</Button>
-        </div>
       </form>
     </Modal>
   );
