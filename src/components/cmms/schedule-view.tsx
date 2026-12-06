@@ -65,11 +65,13 @@ export function ScheduleView() {
                     openId={openPlanWork(plan.id, workOrders)?.id}
                     openNumber={openPlanWork(plan.id, workOrders)?.number}
                     onRelease={() => {
-                      const id = release(plan.id);
-                      const number = useCmms
-                        .getState()
-                        .workOrders.find((wo) => wo.id === id)?.number;
-                      toast(number ? `Released ${number}` : "Already on the board");
+                      void (async () => {
+                        const id = await release(plan.id);
+                        const number = useCmms
+                          .getState()
+                          .workOrders.find((wo) => wo.id === id)?.number;
+                        toast(number ? `Released ${number}` : "Already on the board");
+                      })();
                     }}
                   />
                 ))}

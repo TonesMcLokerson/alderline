@@ -176,7 +176,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
               e.preventDefault();
               const n = Number(hours);
               if (n > 0) {
-                logRuntime(asset.id, n);
+                void logRuntime(asset.id, n);
                 setHours("");
               }
             }}
@@ -200,7 +200,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
             onSubmit={(e) => {
               e.preventDefault();
               const n = Number(condition);
-              if (Number.isFinite(n)) setCondition(asset.id, n);
+              if (Number.isFinite(n)) void setCondition(asset.id, n);
             }}
           >
             <label className="grid gap-1.5 text-sm">
@@ -231,7 +231,9 @@ export function AssetDetail({ assetId }: { assetId: string }) {
               key={status}
               variant={asset.status === status ? "primary" : "secondary"}
               className="rounded-none border-0"
-              onClick={() => setStatus(asset.id, status)}
+              onClick={() => {
+                void setStatus(asset.id, status);
+              }}
             >
               {status[0].toUpperCase() + status.slice(1)}
             </Button>

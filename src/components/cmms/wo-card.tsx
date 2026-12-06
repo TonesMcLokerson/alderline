@@ -134,8 +134,10 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
                         variant="ghost"
                         size="sm"
                         onClick={() => {
-                          const message = returnPart(wo.id, line.id, line.qty);
-                          if (message) setIssueError(message);
+                          void (async () => {
+                            const message = await returnPart(wo.id, line.id, line.qty);
+                            if (message) setIssueError(message);
+                          })();
                         }}
                       >
                         Return
@@ -152,14 +154,16 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
             className="mt-3 grid gap-2 sm:grid-cols-[1fr_6rem_auto]"
             onSubmit={(e) => {
               e.preventDefault();
-              const message = issuePart(wo.id, selected, Number(qty));
-              if (message) {
-                setIssueError(message);
-                return;
-              }
-              setIssueError("");
-              setIssuing(false);
-              setQty("1");
+              void (async () => {
+                const message = await issuePart(wo.id, selected, Number(qty));
+                if (message) {
+                  setIssueError(message);
+                  return;
+                }
+                setIssueError("");
+                setIssuing(false);
+                setQty("1");
+              })();
             }}
           >
             <label className="grid gap-1 text-sm">
@@ -216,17 +220,32 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
       {closed ? null : (
         <div className="flex flex-wrap gap-2 border-t border-border bg-surface-2/80 px-4 py-3">
           {wo.status === "open" ? (
-            <Button variant="secondary" onClick={() => setStatus(wo.id, "in_progress")}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void setStatus(wo.id, "in_progress");
+              }}
+            >
               Start
             </Button>
           ) : null}
           {wo.status === "in_progress" ? (
-            <Button variant="secondary" onClick={() => setStatus(wo.id, "waiting_parts")}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void setStatus(wo.id, "waiting_parts");
+              }}
+            >
               Waiting on parts
             </Button>
           ) : null}
           {wo.status === "waiting_parts" ? (
-            <Button variant="secondary" onClick={() => setStatus(wo.id, "in_progress")}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void setStatus(wo.id, "in_progress");
+              }}
+            >
               Resume
             </Button>
           ) : null}
@@ -236,7 +255,12 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
             </Button>
           ) : null}
           <Button onClick={() => startComplete(wo.id)}>Complete</Button>
-          <Button variant="ghost" onClick={() => setStatus(wo.id, "cancelled")}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              void setStatus(wo.id, "cancelled");
+            }}
+          >
             Cancel
           </Button>
         </div>

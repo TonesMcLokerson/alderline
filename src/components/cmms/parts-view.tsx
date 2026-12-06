@@ -196,24 +196,26 @@ export function PartForm({ part, onDone }: { part: Part | null; onDone: () => vo
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        const message = savePart({
-          id: part?.id,
-          number,
-          description,
-          manufacturer,
-          vendor,
-          bin,
-          unitCost: Number(unitCost),
-          onHand: Number(onHand),
-          minQty: Number(minQty),
-          reorderQty: Number(reorderQty),
-          assetIds,
-        });
-        if (message) {
-          setError(message);
-          return;
-        }
-        onDone();
+        void (async () => {
+          const message = await savePart({
+            id: part?.id,
+            number,
+            description,
+            manufacturer,
+            vendor,
+            bin,
+            unitCost: Number(unitCost),
+            onHand: Number(onHand),
+            minQty: Number(minQty),
+            reorderQty: Number(reorderQty),
+            assetIds,
+          });
+          if (message) {
+            setError(message);
+            return;
+          }
+          onDone();
+        })();
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
