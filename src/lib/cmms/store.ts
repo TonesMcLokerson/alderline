@@ -20,6 +20,10 @@ import {
   restoreLedger,
   returnPartOnLedger,
   savePartOnLedger,
+  deleteAssetOnLedger,
+  moveAssetOnLedger,
+  retireAssetOnLedger,
+  saveAssetOnLedger,
   setAssetStatusOnLedger,
   setConditionOnLedger,
   setWoStatusOnLedger,
@@ -29,6 +33,7 @@ import { fetchAuthState, signInOnServer, signOutOnServer } from "@/lib/cmms/auth
 import { emptyLedger, ledgerFromUnknown, type LedgerData } from "@/lib/cmms/mutate";
 import type { SessionUser } from "@/lib/cmms/auth.server";
 import type {
+  AssetInput,
   AssetStatus,
   CloseWoInput,
   Composer,
@@ -70,6 +75,10 @@ type CmmsState = LedgerData & {
   setWoStatus: (id: string, status: WoStatus) => Promise<void>;
   completeWorkOrder: (id: string, close: CloseWoInput) => Promise<void>;
   setAssetStatus: (id: string, status: AssetStatus) => Promise<void>;
+  saveAsset: (input: AssetInput) => Promise<string | null>;
+  moveAsset: (id: string, parentId: string | null) => Promise<string | null>;
+  retireAsset: (id: string) => Promise<string | null>;
+  deleteAsset: (id: string) => Promise<string | null>;
   setCondition: (id: string, condition: number) => Promise<void>;
   logRuntime: (id: string, hours: number) => Promise<void>;
   releasePlan: (planId: string) => Promise<string | null>;
@@ -262,6 +271,26 @@ export const useCmms = create<CmmsState>()((set, get) => ({
   setAssetStatus: async (id, status) => {
     const result = await tracked(() => setAssetStatusOnLedger({ data: { id, status } }));
     set(applySnapshot(result.snapshot));
+  },
+  saveAsset: async (input) => {
+    const result = await tracked(() => saveAssetOnLedger({ data: input }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  moveAsset: async (id, parentId) => {
+    const result = await tracked(() => moveAssetOnLedger({ data: { id, parentId } }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  retireAsset: async (id) => {
+    const result = await tracked(() => retireAssetOnLedger({ data: { id } }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  deleteAsset: async (id) => {
+    const result = await tracked(() => deleteAssetOnLedger({ data: { id } }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
   },
   setCondition: async (id, condition) => {
     const result = await tracked(() => setConditionOnLedger({ data: { id, condition } }));

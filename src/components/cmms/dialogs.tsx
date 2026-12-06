@@ -5,8 +5,9 @@ import { Modal } from "@/components/ui/dialog";
 import { controlClass } from "@/components/cmms/bits";
 import { cn } from "@/lib/utils";
 import { addDaysISO, todayISO } from "@/lib/cmms/format";
+import { flattenTree } from "@/lib/cmms/hierarchy";
 import { useCmms } from "@/lib/cmms/store";
-import { AREAS, FAILURE_CODES, type Priority, type WoType } from "@/lib/cmms/types";
+import { FAILURE_CODES, type Priority, type WoType } from "@/lib/cmms/types";
 
 export function ComposerDialog() {
   const composer = useCmms((s) => s.composer);
@@ -28,7 +29,12 @@ export function ComposerDialog() {
 
   useEffect(() => {
     if (!composer) return;
-    const first = assets[0]?.id ?? "";
+    const rows = flattenTree(assets).filter((row) => !row.asset.retired);
+    const first =
+      rows.find((row) => row.asset.level === "machine" || row.asset.level === "component")?.asset
+        .id ??
+      rows[0]?.asset.id ??
+      "";
     setAssetId(composer.assetId ?? first);
     setType(composer.type ?? "corrective");
     setPriority(composer.priority ?? (composer.type === "preventive" ? "medium" : "high"));
@@ -72,10 +78,7 @@ export function ComposerDialog() {
     toast(`Opened ${number ?? "work order"}`);
   }
 
-  const grouped = AREAS.map((area) => ({
-    area,
-    items: assets.filter((a) => a.area === area),
-  })).filter((g) => g.items.length > 0);
+  const tree = flattenTree(assets).filter((row) => !row.asset.retired);
 
   return (
     <Modal
@@ -104,14 +107,10 @@ export function ComposerDialog() {
             value={assetId}
             onChange={(e) => setAssetId(e.target.value)}
           >
-            {grouped.map((g) => (
-              <optgroup key={g.area} label={g.area}>
-                {g.items.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.tag} · {a.name}
-                  </option>
-                ))}
-              </optgroup>
+            {tree.map((row) => (
+              <option key={row.asset.id} value={row.asset.id}>
+                {`${"· ".repeat(row.depth)}${row.asset.tag} · ${row.asset.name}`}
+              </option>
             ))}
           </select>
         </label>

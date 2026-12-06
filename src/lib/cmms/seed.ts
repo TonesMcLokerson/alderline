@@ -1,6 +1,6 @@
 import { addDaysISO, todayISO } from "@/lib/cmms/format";
+import { nestSampleAssets } from "@/lib/cmms/hierarchy";
 import type {
-  Asset,
   Part,
   PmPlan,
   PurchaseOrder,
@@ -23,7 +23,7 @@ export function seed() {
     { id: "t-samir", name: "Samir Qureshi", trade: "Mechanic", shift: "Swing" },
   ];
 
-  const assets: Asset[] = [
+  const assets = nestSampleAssets([
     {
       id: "ef-01",
       tag: "RW-EF-01",
@@ -312,7 +312,7 @@ export function seed() {
       runtimeHours: 9800,
       replacementCost: 220_000,
     },
-  ];
+  ]);
 
   const plans: PmPlan[] = [
     {

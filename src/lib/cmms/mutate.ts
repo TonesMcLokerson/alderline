@@ -1,10 +1,12 @@
 import { addDaysISO, isOpenStatus, todayISO } from "@/lib/cmms/format";
+import { isAssetLevel, migrateAssets, parentWouldCycle } from "@/lib/cmms/hierarchy";
 import { isLowStock, reorderBuyQty, statusAfterReceive, whole } from "@/lib/cmms/inventory";
 import { seed } from "@/lib/cmms/seed";
 import type {
   AssetStatus,
   CloseWoInput,
   CreateWoInput,
+  AssetInput,
   Part,
   PartInput,
   PoLine,
@@ -75,7 +77,7 @@ export function ledgerFromUnknown(raw: unknown): LedgerData | null {
   }
   const fresh = seed();
   return {
-    assets: data.assets,
+    assets: migrateAssets(data.assets),
     workOrders: data.workOrders,
     plans: data.plans,
     technicians: data.technicians,
@@ -701,4 +703,113 @@ export function draftLowStock(data: LedgerData): Mutation<string[]> {
     ids.push(created.value);
   }
   return ok(current, ids);
+}
+
+const BRANCH_BLOCK = "Move the assets under this one before you retire or remove it.";
+
+export function saveAsset(data: LedgerData, input: AssetInput): Mutation<string> {
+  const tag = input.tag.trim();
+  const name = input.name.trim();
+  if (tag.length < 2) return fail(data, "Give the asset a tag.");
+  if (name.length < 2) return fail(data, "Give the asset a name.");
+  if (!isAssetLevel(input.level)) return fail(data, "Choose a level.");
+  const parentId = input.parentId || null;
+  if (parentId && !data.assets.some((asset) => asset.id === parentId)) {
+    return fail(data, "That parent is not on the register.");
+  }
+  const id = input.id?.trim() || `asset-${tag.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  if (
+    data.assets.some((asset) => asset.tag.toLowerCase() === tag.toLowerCase() && asset.id !== id)
+  ) {
+    return fail(data, "That tag is already in use.");
+  }
+  if (parentWouldCycle(data.assets, id, parentId)) {
+    return fail(data, "That parent is inside this asset's own branch.");
+  }
+  const existing = data.assets.find((asset) => asset.id === id);
+  const next = {
+    id,
+    tag,
+    name,
+    area: input.area,
+    system: input.system.trim(),
+    criticality: input.criticality,
+    status: input.status,
+    manufacturer: input.manufacturer.trim(),
+    model: input.model.trim(),
+    installed: input.installed || todayISO(),
+    designLifeYears: input.designLifeYears,
+    condition: input.condition,
+    runtimeHours: input.runtimeHours,
+    replacementCost: input.replacementCost,
+    parentId,
+    level: input.level,
+    retired: existing?.retired === true,
+  };
+  return ok(
+    {
+      ...data,
+      assets: existing
+        ? data.assets.map((asset) => (asset.id === id ? next : asset))
+        : [...data.assets, next],
+    },
+    id,
+  );
+}
+
+export function moveAsset(data: LedgerData, id: string, parentId: string | null): Mutation<null> {
+  const asset = data.assets.find((item) => item.id === id);
+  if (!asset) return fail(data, "That asset is not on the register.");
+  const parent = parentId || null;
+  if (parent && !data.assets.some((item) => item.id === parent)) {
+    return fail(data, "That parent is not on the register.");
+  }
+  if (parentWouldCycle(data.assets, id, parent)) {
+    return fail(data, "That parent is inside this asset's own branch.");
+  }
+  return ok(
+    {
+      ...data,
+      assets: data.assets.map((item) => (item.id === id ? { ...item, parentId: parent } : item)),
+    },
+    null,
+  );
+}
+
+export function retireAsset(data: LedgerData, id: string): Mutation<null> {
+  if (!data.assets.some((asset) => asset.id === id)) {
+    return fail(data, "That asset is not on the register.");
+  }
+  if (data.assets.some((asset) => asset.parentId === id)) return fail(data, BRANCH_BLOCK);
+  return ok(
+    {
+      ...data,
+      assets: data.assets.map((asset) => (asset.id === id ? { ...asset, retired: true } : asset)),
+    },
+    null,
+  );
+}
+
+export function deleteAsset(data: LedgerData, id: string): Mutation<null> {
+  if (!data.assets.some((asset) => asset.id === id)) {
+    return fail(data, "That asset is not on the register.");
+  }
+  if (data.assets.some((asset) => asset.parentId === id)) return fail(data, BRANCH_BLOCK);
+  if (
+    data.workOrders.some((wo) => wo.assetId === id) ||
+    data.plans.some((plan) => plan.assetId === id)
+  ) {
+    return fail(data, "This asset has work or plans. Retire it instead of removing it.");
+  }
+  return ok(
+    {
+      ...data,
+      assets: data.assets.filter((asset) => asset.id !== id),
+      parts: data.parts.map((part) => ({
+        ...part,
+        assetIds: part.assetIds.filter((assetId) => assetId !== id),
+      })),
+    },
+    null,
+  );
 }

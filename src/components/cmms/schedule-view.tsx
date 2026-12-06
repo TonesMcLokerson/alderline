@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { EmptyNote, PageIntro } from "@/components/cmms/bits";
+import { NodeFilter } from "@/components/cmms/node-filter";
 import { dueLabel, hoursLabel, prettyDate, todayISO, addDaysISO } from "@/lib/cmms/format";
+import { subtreeIds } from "@/lib/cmms/hierarchy";
 import { can } from "@/lib/cmms/permissions";
 import { openPlanWork, useCmms } from "@/lib/cmms/store";
 import type { PmPlan } from "@/lib/cmms/types";
@@ -15,12 +17,15 @@ export function ScheduleView() {
   const workOrders = useCmms((s) => s.workOrders);
   const release = useCmms((s) => s.releasePlan);
   const today = todayISO();
+  const [nodeId, setNodeId] = useState("");
+  const scope = nodeId ? new Set(subtreeIds(assets, nodeId, true)) : null;
+  const visible = scope ? plans.filter((plan) => scope.has(plan.assetId)) : plans;
 
   useEffect(() => {
     document.title = "Schedule · Alderline";
   }, []);
 
-  const sorted = [...plans].sort((a, b) => a.nextDue.localeCompare(b.nextDue));
+  const sorted = [...visible].sort((a, b) => a.nextDue.localeCompare(b.nextDue));
   const weekEnd = addDaysISO(today, 7);
   const groups = [
     { id: "overdue", title: "Overdue", items: sorted.filter((p) => p.nextDue < today) },
@@ -39,6 +44,9 @@ export function ScheduleView() {
         title="What the plan says is due"
         lede="Release a plan into a work order when the crew can take it. The next date moves when that order is closed."
       />
+      <div className="mb-4">
+        <NodeFilter id="plan-location" value={nodeId} onChange={setNodeId} />
+      </div>
       <div className="grid gap-6">
         {groups.map((group) => (
           <section key={group.id}>

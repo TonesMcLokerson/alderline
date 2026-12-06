@@ -9,10 +9,12 @@ import {
   tdClass,
   thClass,
 } from "@/components/cmms/bits";
+import { NodeFilter } from "@/components/cmms/node-filter";
 import { StockFlag } from "@/components/cmms/stock-bits";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { money } from "@/lib/cmms/format";
+import { subtreeIds } from "@/lib/cmms/hierarchy";
 import { isLowStock, qtyOnOrder } from "@/lib/cmms/inventory";
 import { can } from "@/lib/cmms/permissions";
 import { useCmms } from "@/lib/cmms/store";
@@ -23,9 +25,11 @@ type StockFilter = "all" | "low";
 
 export function PartsView() {
   const parts = useCmms((s) => s.parts);
+  const assets = useCmms((s) => s.assets);
   const orders = useCmms((s) => s.purchaseOrders);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StockFilter>("all");
+  const [nodeId, setNodeId] = useState("");
   const [editing, setEditing] = useState<Part | null | "new">(null);
   const role = useCmms((s) => s.user?.role);
   const mayEdit = role ? can(role, "parts.edit") : false;
@@ -37,7 +41,9 @@ export function PartsView() {
   const low = parts.filter(isLowStock).length;
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const scope = nodeId ? new Set(subtreeIds(assets, nodeId, true)) : null;
     return parts
+      .filter((part) => (scope ? part.assetIds.some((id) => scope.has(id)) : true))
       .filter((part) => (filter === "low" ? isLowStock(part) : true))
       .filter((part) => {
         if (!q) return true;
@@ -48,7 +54,7 @@ export function PartsView() {
       .sort(
         (a, b) => Number(isLowStock(b)) - Number(isLowStock(a)) || a.number.localeCompare(b.number),
       );
-  }, [parts, query, filter]);
+  }, [parts, assets, query, filter, nodeId]);
 
   return (
     <div>
@@ -65,6 +71,7 @@ export function PartsView() {
           placeholder="Search number, description, vendor, or bin"
           label="Search parts"
         />
+        <NodeFilter id="parts-location" value={nodeId} onChange={setNodeId} />
         <Segmented
           label="Stock"
           value={filter}

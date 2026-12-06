@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { LedgerSnapshot } from "@/lib/cmms/mutate";
 import type {
+  AssetInput,
   AssetStatus,
   CloseWoInput,
   CreateWoInput,
@@ -52,6 +53,34 @@ export const completeWorkOrderOnLedger = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { writeComplete } = await server();
     return writeComplete(data.id, data.close);
+  });
+
+export const saveAssetOnLedger = createServerFn({ method: "POST" })
+  .validator((input: AssetInput) => input)
+  .handler(async ({ data }) => {
+    const { writeSaveAsset } = await server();
+    return writeSaveAsset(data);
+  });
+
+export const moveAssetOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { id: string; parentId: string | null }) => input)
+  .handler(async ({ data }) => {
+    const { writeMoveAsset } = await server();
+    return writeMoveAsset(data.id, data.parentId);
+  });
+
+export const retireAssetOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { id: string }) => input)
+  .handler(async ({ data }) => {
+    const { writeRetireAsset } = await server();
+    return writeRetireAsset(data.id);
+  });
+
+export const deleteAssetOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { id: string }) => input)
+  .handler(async ({ data }) => {
+    const { writeDeleteAsset } = await server();
+    return writeDeleteAsset(data.id);
   });
 
 export const setAssetStatusOnLedger = createServerFn({ method: "POST" })
