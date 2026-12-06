@@ -15,6 +15,7 @@ import { Route as LifecycleRouteImport } from './routes/lifecycle'
 import { Route as PartsRouteImport } from './routes/parts'
 import { Route as PurchasingRouteImport } from './routes/purchasing'
 import { Route as ScheduleRouteImport } from './routes/schedule'
+import { Route as UsersRouteImport } from './routes/users'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as AssetsAssetIdRouteImport } from './routes/assets_.$assetId'
 import { Route as PartsPartIdRouteImport } from './routes/parts_.$partId'
@@ -50,6 +51,11 @@ const ScheduleRoute = ScheduleRouteImport.update({
   path: '/schedule',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UsersRoute = UsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkRoute = WorkRouteImport.update({
   id: '/work',
   path: '/work',
@@ -78,6 +84,7 @@ export interface FileRoutesByFullPath {
   '/parts': typeof PartsRoute
   '/purchasing': typeof PurchasingRoute
   '/schedule': typeof ScheduleRoute
+  '/users': typeof UsersRoute
   '/work': typeof WorkRoute
   '/assets/$assetId': typeof AssetsAssetIdRoute
   '/parts/$partId': typeof PartsPartIdRoute
@@ -90,6 +97,7 @@ export interface FileRoutesByTo {
   '/parts': typeof PartsRoute
   '/purchasing': typeof PurchasingRoute
   '/schedule': typeof ScheduleRoute
+  '/users': typeof UsersRoute
   '/work': typeof WorkRoute
   '/assets/$assetId': typeof AssetsAssetIdRoute
   '/parts/$partId': typeof PartsPartIdRoute
@@ -103,6 +111,7 @@ export interface FileRoutesById {
   '/parts': typeof PartsRoute
   '/purchasing': typeof PurchasingRoute
   '/schedule': typeof ScheduleRoute
+  '/users': typeof UsersRoute
   '/work': typeof WorkRoute
   '/assets_/$assetId': typeof AssetsAssetIdRoute
   '/parts_/$partId': typeof PartsPartIdRoute
@@ -117,6 +126,7 @@ export interface FileRouteTypes {
     | '/parts'
     | '/purchasing'
     | '/schedule'
+    | '/users'
     | '/work'
     | '/assets/$assetId'
     | '/parts/$partId'
@@ -129,6 +139,7 @@ export interface FileRouteTypes {
     | '/parts'
     | '/purchasing'
     | '/schedule'
+    | '/users'
     | '/work'
     | '/assets/$assetId'
     | '/parts/$partId'
@@ -141,6 +152,7 @@ export interface FileRouteTypes {
     | '/parts'
     | '/purchasing'
     | '/schedule'
+    | '/users'
     | '/work'
     | '/assets_/$assetId'
     | '/parts_/$partId'
@@ -154,6 +166,7 @@ export interface RootRouteChildren {
   PartsRoute: typeof PartsRoute
   PurchasingRoute: typeof PurchasingRoute
   ScheduleRoute: typeof ScheduleRoute
+  UsersRoute: typeof UsersRoute
   WorkRoute: typeof WorkRoute
   AssetsAssetIdRoute: typeof AssetsAssetIdRoute
   PartsPartIdRoute: typeof PartsPartIdRoute
@@ -204,6 +217,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScheduleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/users': {
+      id: '/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof UsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/work': {
       id: '/work'
       path: '/work'
@@ -242,6 +262,7 @@ const rootRouteChildren: RootRouteChildren = {
   PartsRoute: PartsRoute,
   PurchasingRoute: PurchasingRoute,
   ScheduleRoute: ScheduleRoute,
+  UsersRoute: UsersRoute,
   WorkRoute: WorkRoute,
   AssetsAssetIdRoute: AssetsAssetIdRoute,
   PartsPartIdRoute: PartsPartIdRoute,

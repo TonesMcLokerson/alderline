@@ -25,7 +25,9 @@ import {
   setWoStatusOnLedger,
   type LedgerSnapshot,
 } from "@/lib/cmms/ledger-api";
+import { fetchAuthState, signInOnServer, signOutOnServer } from "@/lib/cmms/auth-api";
 import { emptyLedger, ledgerFromUnknown, type LedgerData } from "@/lib/cmms/mutate";
+import type { SessionUser } from "@/lib/cmms/auth.server";
 import type {
   AssetStatus,
   CloseWoInput,
@@ -45,6 +47,9 @@ type CmmsState = LedgerData & {
   revision: number;
   customized: boolean;
   ready: boolean;
+  authReady: boolean;
+  needsSetup: boolean;
+  user: SessionUser | null;
   loadError: string;
   writes: number;
   importOffer: LedgerData | null;
@@ -56,6 +61,9 @@ type CmmsState = LedgerData & {
   closeComplete: () => void;
   applySnapshot: (snapshot: LedgerSnapshot) => void;
   startSync: () => () => void;
+  signIn: (email: string, password: string) => Promise<string | null>;
+  signOut: () => Promise<void>;
+  reloadLedger: () => Promise<void>;
   dismissImport: () => void;
   importBrowserCopy: (force: boolean) => Promise<string | null>;
   createWorkOrder: (input: CreateWoInput) => Promise<string>;
@@ -122,6 +130,9 @@ export const useCmms = create<CmmsState>()((set, get) => ({
   revision: 0,
   customized: false,
   ready: false,
+  authReady: false,
+  needsSetup: false,
+  user: null,
   loadError: "",
   writes: 0,
   importOffer: null,
@@ -132,10 +143,37 @@ export const useCmms = create<CmmsState>()((set, get) => ({
   startComplete: (id) => set({ completingId: id }),
   closeComplete: () => set({ completingId: null }),
   applySnapshot: (snapshot) => set(applySnapshot(snapshot)),
+  reloadLedger: async () => {
+    const snapshot = await fetchLedger();
+    set(applySnapshot(snapshot));
+  },
+  signIn: async (email, password) => {
+    try {
+      const { user } = await signInOnServer({ data: { email, password } });
+      set({ user, needsSetup: false, authReady: true, loadError: "" });
+      await get().reloadLedger();
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : "Email or password is wrong.";
+    }
+  },
+  signOut: async () => {
+    await signOutOnServer();
+    set({
+      user: null,
+      ...emptyLedger(),
+      revision: 0,
+      customized: false,
+      ready: true,
+      importOffer: null,
+      composer: null,
+      completingId: null,
+    });
+  },
   startSync: () => {
     let stopped = false;
     const pull = async (force: boolean) => {
-      if (stopped) return;
+      if (stopped || !get().user) return;
       try {
         if (!force && get().writes > 0) return;
         if (!force) {
@@ -146,19 +184,37 @@ export const useCmms = create<CmmsState>()((set, get) => ({
         if (stopped || get().writes > 0) return;
         set(applySnapshot(snapshot));
       } catch (err) {
-        if (!get().ready) {
+        const message = err instanceof Error ? err.message : "The plant ledger is not reachable.";
+        if (message.includes("Sign in required")) {
+          set({ user: null, ready: true });
+          return;
+        }
+        if (!get().ready) set({ ready: true, loadError: message });
+      }
+    };
+    void (async () => {
+      try {
+        const auth = await fetchAuthState();
+        if (stopped) return;
+        set({ user: auth.user, needsSetup: auth.needsSetup, authReady: true });
+        if (!auth.user) {
+          set({ ready: true });
+          return;
+        }
+        await pull(true);
+        if (stopped || importChoice()) return;
+        const copy = readBrowserCopy();
+        if (copy) set({ importOffer: copy });
+      } catch (err) {
+        if (!stopped) {
           set({
+            authReady: true,
             ready: true,
             loadError: err instanceof Error ? err.message : "The plant ledger is not reachable.",
           });
         }
       }
-    };
-    void pull(true).then(() => {
-      if (stopped || importChoice()) return;
-      const copy = readBrowserCopy();
-      if (copy) set({ importOffer: copy });
-    });
+    })();
     const timer = setInterval(() => {
       void pull(false);
     }, POLL_MS);

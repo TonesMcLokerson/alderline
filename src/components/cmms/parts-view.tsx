@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { money } from "@/lib/cmms/format";
 import { isLowStock, qtyOnOrder } from "@/lib/cmms/inventory";
+import { can } from "@/lib/cmms/permissions";
 import { useCmms } from "@/lib/cmms/store";
 import type { Part } from "@/lib/cmms/types";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,8 @@ export function PartsView() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StockFilter>("all");
   const [editing, setEditing] = useState<Part | null | "new">(null);
+  const role = useCmms((s) => s.user?.role);
+  const mayEdit = role ? can(role, "parts.edit") : false;
 
   useEffect(() => {
     document.title = "Parts · Alderline";
@@ -53,7 +56,7 @@ export function PartsView() {
         kicker="Storeroom"
         title="Spare parts"
         lede="What is on the shelf, what fits each asset, and what has fallen to the reorder point."
-        action={<Button onClick={() => setEditing("new")}>Add part</Button>}
+        action={mayEdit ? <Button onClick={() => setEditing("new")}>Add part</Button> : null}
       />
       <div className="grid gap-3">
         <SearchField

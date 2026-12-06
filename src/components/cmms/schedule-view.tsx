@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { EmptyNote, PageIntro } from "@/components/cmms/bits";
 import { dueLabel, hoursLabel, prettyDate, todayISO, addDaysISO } from "@/lib/cmms/format";
+import { can } from "@/lib/cmms/permissions";
 import { openPlanWork, useCmms } from "@/lib/cmms/store";
 import type { PmPlan } from "@/lib/cmms/types";
 import { cn } from "@/lib/utils";
@@ -102,6 +103,8 @@ function PlanRow({
   onRelease: () => void;
 }) {
   const overdue = plan.nextDue < today;
+  const role = useCmms((s) => s.user?.role);
+  const mayRelease = role ? can(role, "plan.release") : false;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-b-0">
       <div className="min-w-0">
@@ -130,11 +133,11 @@ function PlanRow({
         <p className="rounded-md bg-surface-2 px-3 py-2 text-sm text-muted">
           {openNumber} is already open
         </p>
-      ) : (
+      ) : mayRelease ? (
         <Button variant={overdue ? "primary" : "secondary"} onClick={onRelease}>
           Release order
         </Button>
-      )}
+      ) : null}
     </div>
   );
 }

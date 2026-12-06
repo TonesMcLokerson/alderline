@@ -6,11 +6,14 @@ import {
   LayoutDashboard,
   Package,
   ScrollText,
+  Users,
   Wrench,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
 import { CompleteDialog, ComposerDialog } from "@/components/cmms/dialogs";
+import { SetupScreen, SignInScreen } from "@/components/cmms/sign-in";
+import { can } from "@/lib/cmms/permissions";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { useCmms } from "@/lib/cmms/store";
@@ -127,6 +130,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const restore = useCmms((s) => s.restoreSample);
   const openComposer = useCmms((s) => s.openComposer);
   const ready = useCmms((s) => s.ready);
+  const authReady = useCmms((s) => s.authReady);
+  const needsSetup = useCmms((s) => s.needsSetup);
+  const user = useCmms((s) => s.user);
+  const signOut = useCmms((s) => s.signOut);
   const loadError = useCmms((s) => s.loadError);
   const importOffer = useCmms((s) => s.importOffer);
   const customized = useCmms((s) => s.customized);
@@ -138,6 +145,18 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     return useCmms.getState().startSync();
   }, []);
+
+  if (!authReady) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-bg px-4">
+        <p className="text-sm text-muted">Loading the shared plant ledger…</p>
+      </div>
+    );
+  }
+  if (needsSetup) return <SetupScreen />;
+  if (!user) return <SignInScreen />;
+
+  const allow = (action: Parameters<typeof can>[1]) => can(user.role, action);
 
   return (
     <div className="min-h-dvh bg-bg text-fg lg:grid lg:grid-cols-[13.75rem_minmax(0,1fr)]">
@@ -159,23 +178,50 @@ export function Shell({ children }: { children: ReactNode }) {
         </Link>
         <nav className="grid gap-1 px-3" aria-label="Sections">
           <NavLinks pathname={pathname} />
+          {allow("users") ? (
+            <Link
+              to="/users"
+              aria-current={pathname === "/users" ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm font-medium",
+                pathname === "/users"
+                  ? "bg-rail-active text-rail-fg shadow-[inset_3px_0_0_0_var(--color-accent)]"
+                  : "text-rail-muted hover:bg-white/10 hover:text-rail-fg",
+              )}
+            >
+              <Users className="size-4" aria-hidden="true" />
+              People
+            </Link>
+          ) : null}
         </nav>
         <div className="mt-auto grid gap-3 border-t border-white/10 p-4">
           <Clock onRail />
-          <Button className={cn("w-full", lightAction)} onClick={() => openComposer()}>
-            New work order
-          </Button>
+          {allow("work.create") ? (
+            <Button className={cn("w-full", lightAction)} onClick={() => openComposer()}>
+              New work order
+            </Button>
+          ) : null}
           <p className="text-xs leading-relaxed text-rail-muted">
-            Shared plant ledger on this server. Anyone with the address sees the same orders and
-            stock.
+            {user.name} · {user.role}. Shared ledger on this server.
           </p>
           <button
             type="button"
-            className="min-h-11 text-left text-sm font-medium text-accent focus-visible:outline-accent"
-            onClick={() => setConfirmRestore(true)}
+            className="min-h-11 text-left text-sm font-medium text-rail-fg"
+            onClick={() => {
+              void signOut();
+            }}
           >
-            Restore sample plant
+            Sign out
           </button>
+          {allow("restore") ? (
+            <button
+              type="button"
+              className="min-h-11 text-left text-sm font-medium text-accent focus-visible:outline-accent"
+              onClick={() => setConfirmRestore(true)}
+            >
+              Restore sample plant
+            </button>
+          ) : null}
         </div>
       </aside>
 
@@ -193,24 +239,40 @@ export function Shell({ children }: { children: ReactNode }) {
             </Link>
             <div className="flex items-center gap-2">
               <Clock compact />
-              <Button
-                className={cn("hidden sm:inline-flex", lightAction)}
-                onClick={() => openComposer()}
-              >
-                New work order
-              </Button>
-              <Button
-                className={cn("sm:hidden", lightAction)}
-                size="sm"
-                onClick={() => openComposer()}
-                aria-label="New work order"
-              >
-                New
-              </Button>
+              {allow("work.create") ? (
+                <Button
+                  className={cn("hidden sm:inline-flex", lightAction)}
+                  onClick={() => openComposer()}
+                >
+                  New work order
+                </Button>
+              ) : null}
+              {allow("work.create") ? (
+                <Button
+                  className={cn("sm:hidden", lightAction)}
+                  size="sm"
+                  onClick={() => openComposer()}
+                  aria-label="New work order"
+                >
+                  New
+                </Button>
+              ) : null}
             </div>
           </div>
           <nav className="flex flex-wrap gap-1 px-3 pb-3" aria-label="Sections">
             <NavLinks pathname={pathname} />
+            {allow("users") ? (
+              <Link
+                to="/users"
+                className={cn(
+                  "flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm font-medium",
+                  pathname === "/users" ? "bg-rail-active text-rail-fg" : "text-rail-muted",
+                )}
+              >
+                <Users className="size-4" aria-hidden="true" />
+                People
+              </Link>
+            ) : null}
           </nav>
         </header>
         <main
@@ -265,16 +327,27 @@ export function Shell({ children }: { children: ReactNode }) {
             <p className="text-sm text-muted">Loading the shared plant ledger…</p>
           )}
           <div className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-4 print:hidden lg:hidden">
-            <p className="text-xs text-muted">
-              Shared plant ledger. Anyone with the address sees the same orders and stock.
-            </p>
-            <button
-              type="button"
-              className="min-h-11 shrink-0 text-sm font-medium text-primary"
-              onClick={() => setConfirmRestore(true)}
-            >
-              Restore sample
-            </button>
+            <p className="text-xs text-muted">{user.name} · shared ledger</p>
+            <div className="flex shrink-0 gap-3">
+              {allow("restore") ? (
+                <button
+                  type="button"
+                  className="min-h-11 text-sm font-medium text-primary"
+                  onClick={() => setConfirmRestore(true)}
+                >
+                  Restore sample
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="min-h-11 text-sm font-medium text-primary"
+                onClick={() => {
+                  void signOut();
+                }}
+              >
+                Sign out
+              </button>
+            </div>
           </div>
         </main>
       </div>

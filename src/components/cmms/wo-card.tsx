@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { controlClass, PriorityBadge, TypeBadge, WoBadge } from "@/components/cmms/bits";
 import { dueLabel, hoursLabel, isOpenStatus, money, prettyDate, todayISO } from "@/lib/cmms/format";
+import { can, canTouchAssignee } from "@/lib/cmms/permissions";
 import { FAILURE_CODES, type Priority, type WorkOrder } from "@/lib/cmms/types";
 import { useCmms } from "@/lib/cmms/store";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,8 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
   const setStatus = useCmms((s) => s.setWoStatus);
   const startComplete = useCmms((s) => s.startComplete);
   const parts = useCmms((s) => s.parts);
+  const role = useCmms((s) => s.user?.role);
+  const actorName = useCmms((s) => s.user?.name ?? "");
   const issuePart = useCmms((s) => s.issuePart);
   const returnPart = useCmms((s) => s.returnPart);
   const [issuing, setIssuing] = useState(false);
@@ -28,6 +31,10 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
   const code = FAILURE_CODES.find((f) => f.code === wo.failureCode);
   const today = todayISO();
   const closed = wo.status === "completed" || wo.status === "cancelled";
+  const mayUpdate =
+    !!role && can(role, "work.update") && canTouchAssignee(role, wo.assignee, actorName);
+  const mayIssue =
+    !!role && can(role, "parts.issue") && (role !== "technician" || wo.assignee === actorName);
   const overdue = !closed && wo.dueAt < today;
   const used = wo.partsUsed ?? [];
   const usedTotal = used.reduce((sum, line) => sum + line.qty * line.unitCost, 0);
@@ -129,7 +136,7 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
                         · {line.qty} × {money(line.unitCost)}
                       </span>
                     </span>
-                    {isOpenStatus(wo.status) ? (
+                    {mayIssue && isOpenStatus(wo.status) ? (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -149,7 +156,7 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
             </ul>
           </div>
         ) : null}
-        {issuing && isOpenStatus(wo.status) ? (
+        {issuing && mayIssue && isOpenStatus(wo.status) ? (
           <form
             className="mt-3 grid gap-2 sm:grid-cols-[1fr_6rem_auto]"
             onSubmit={(e) => {
@@ -217,9 +224,9 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
         ) : null}
         {wo.notes ? <p className="mt-3 text-sm text-muted">Note: {wo.notes}</p> : null}
       </div>
-      {closed ? null : (
+      {closed || (!mayUpdate && !mayIssue) ? null : (
         <div className="flex flex-wrap gap-2 border-t border-border bg-surface-2/80 px-4 py-3">
-          {wo.status === "open" ? (
+          {mayUpdate && wo.status === "open" ? (
             <Button
               variant="secondary"
               onClick={() => {
@@ -229,7 +236,7 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
               Start
             </Button>
           ) : null}
-          {wo.status === "in_progress" ? (
+          {mayUpdate && wo.status === "in_progress" ? (
             <Button
               variant="secondary"
               onClick={() => {
@@ -239,7 +246,7 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
               Waiting on parts
             </Button>
           ) : null}
-          {wo.status === "waiting_parts" ? (
+          {mayUpdate && wo.status === "waiting_parts" ? (
             <Button
               variant="secondary"
               onClick={() => {
@@ -249,20 +256,22 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
               Resume
             </Button>
           ) : null}
-          {isOpenStatus(wo.status) ? (
+          {mayIssue && isOpenStatus(wo.status) ? (
             <Button variant="secondary" onClick={() => setIssuing((open) => !open)}>
               Issue part
             </Button>
           ) : null}
-          <Button onClick={() => startComplete(wo.id)}>Complete</Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              void setStatus(wo.id, "cancelled");
-            }}
-          >
-            Cancel
-          </Button>
+          {mayUpdate ? <Button onClick={() => startComplete(wo.id)}>Complete</Button> : null}
+          {mayUpdate ? (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                void setStatus(wo.id, "cancelled");
+              }}
+            >
+              Cancel
+            </Button>
+          ) : null}
         </div>
       )}
     </article>

@@ -31,11 +31,15 @@ This is the setup to use when the desk should stay up on the internet. Vercel ru
 
 You do not create those here. The values you must copy yourself:
 
-| What           | Where it comes from                                                                                             | Where it goes                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL` | Neon → your project → **Connect** → connection string. Choose the **pooled** string and keep `sslmode=require`. | Vercel → Project → Settings → Environment Variables. Enable it for Production, Preview, and the build. |
+| What                       | Where it comes from                                                                                             | Where it goes                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`             | Neon → your project → **Connect** → connection string. Choose the **pooled** string and keep `sslmode=require`. | Vercel → Project → Settings → Environment Variables. Enable it for Production, Preview, and the build. |
+| `ALDERLINE_SESSION_SECRET` | A long random string. On your computer: `openssl rand -hex 32`.                                                 | The same Vercel environment variables, for Production and Preview.                                     |
+| `ALDERLINE_ADMIN_EMAIL`    | The first admin's email. You choose it.                                                                         | Vercel, Production and Preview. Used only while the user list is empty.                                |
+| `ALDERLINE_ADMIN_PASSWORD` | A password of at least 10 characters.                                                                           | Vercel, Production and Preview. Used only while the user list is empty.                                |
+| `ALDERLINE_ADMIN_NAME`     | Optional. Defaults to "Plant admin". Use the name that should show on work they create.                         | Vercel, optional.                                                                                      |
 
-No other secret is required for the ledger.
+After the first admin exists, those three admin variables do nothing. You can delete them. Change the admin password from People inside the app.
 
 ### Neon
 
@@ -55,9 +59,29 @@ No other secret is required for the ledger.
 
 `npm run build` compiles the app and then runs `npm run db:migrate`, which applies `migrations/*.sql` to `DATABASE_URL`. On your computer, with no `DATABASE_URL`, that migrate step prints that it is skipping. On Vercel it applies the ledger table.
 
+### First admin
+
+Set `ALDERLINE_ADMIN_EMAIL` and `ALDERLINE_ADMIN_PASSWORD` before the first deploy so the public site never shows the setup form. On first startup, if the user list is empty, those variables create the admin. Then sign in with that email and password and add everyone else from **People**. There is no public sign-up.
+
+If you forget the variables, the first visitor sees a one-time "Create the admin" screen. It stops working as soon as one admin exists. Prefer the environment variables so a stranger cannot claim that screen.
+
+### Who can do what
+
+Sign-in is required for every ledger read and write. The server checks the session cookie in `assertLedgerAccess()` before it touches the database.
+
+| Role       | What they can do                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| Admin      | Everything, including people, passwords, and Restore sample plant                                       |
+| Planner    | Work orders, preventive releases, asset edits, and purchase orders (not receiving, not the crib counts) |
+| Technician | Create work, and update or issue parts only on orders assigned to them                                  |
+| Storeroom  | Parts, stock counts, and receiving purchase orders                                                      |
+| Read-only  | Look, not change                                                                                        |
+
+A technician's name on their account must match the assignee name on the work order.
+
 ### Before real plant data
 
-The site will be reachable by anyone who has the URL. There is no password. Treat the deployed sample as a demo until sign-in is added. The place to add it is `src/lib/cmms/ledger-access.server.ts`. Every read and write of the ledger already calls `assertLedgerAccess()`.
+The URL is on the internet, but the ledger itself now requires a password. Still treat the first deploy carefully: set the admin variables first, then add the real crew, and do not share the admin password. Session cookies are httpOnly. Set `ALDERLINE_SESSION_SECRET` or the server will refuse to start on Vercel.
 
 ## Screens
 
