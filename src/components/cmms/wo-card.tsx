@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { controlClass, PriorityBadge, TypeBadge, WoBadge } from "@/components/cmms/bits";
+import { ChecklistOnWo } from "@/components/cmms/checklist-on-wo";
 import { dueLabel, hoursLabel, isOpenStatus, money, prettyDate, todayISO } from "@/lib/cmms/format";
 import { can, canTouchAssignee } from "@/lib/cmms/permissions";
 import { FAILURE_CODES, type Priority, type WorkOrder } from "@/lib/cmms/types";
@@ -222,6 +223,7 @@ export function WoCard({ wo }: { wo: WorkOrder }) {
             {issueError}
           </p>
         ) : null}
+        <ChecklistOnWo wo={wo} />
         {wo.notes ? <p className="mt-3 text-sm text-muted">Note: {wo.notes}</p> : null}
       </div>
       {closed || (!mayUpdate && !mayIssue) ? null : (

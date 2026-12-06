@@ -29,6 +29,9 @@ import {
   recordReading,
   setPlanTrigger,
   logDowntime,
+  saveChecklistTemplate,
+  attachChecklist,
+  recordChecklist,
   saveAsset,
   moveAsset,
   returnPart,
@@ -44,6 +47,8 @@ import { seed } from "@/lib/cmms/seed";
 import type {
   AssetInput,
   AssetStatus,
+  CheckAnswer,
+  CheckItem,
   CloseWoInput,
   FailureCodeKind,
   MeterUnit,
@@ -78,6 +83,8 @@ function parseDoc(doc: LedgerData | string): LedgerData {
     meters: Array.isArray(data.meters) ? data.meters : [],
     meterReadings: Array.isArray(data.meterReadings) ? data.meterReadings : [],
     downtimeEvents: Array.isArray(data.downtimeEvents) ? data.downtimeEvents : [],
+    checklistTemplates: Array.isArray(data.checklistTemplates) ? data.checklistTemplates : [],
+    checklistRuns: Array.isArray(data.checklistRuns) ? data.checklistRuns : [],
   };
 }
 
@@ -247,6 +254,20 @@ export function writeRetireAsset(id: string) {
 
 export function writeDeleteAsset(id: string) {
   return commit("asset.edit", (data) => deleteAsset(data, id));
+}
+
+export function writeChecklistTemplate(input: { name: string; items: CheckItem[] }) {
+  return commit("checklist.edit", (data) => saveChecklistTemplate(data, input));
+}
+
+export function writeAttachChecklist(planId: string, templateId: string) {
+  return commit("checklist.edit", (data) => attachChecklist(data, planId, templateId));
+}
+
+export function writeChecklistRun(input: { templateId: string; woId: string; answers: CheckAnswer[] }) {
+  return commit("checklist.fill", (data, actor) =>
+    recordChecklist(data, { ...input, by: actor.name }),
+  );
 }
 
 export function writeDowntime(input: {

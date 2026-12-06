@@ -7,6 +7,8 @@ import type {
   PurchaseOrder,
   StockMove,
   Technician,
+  ChecklistRun,
+  ChecklistTemplate,
   DowntimeEvent,
   WorkOrder,
 } from "@/lib/cmms/types";
@@ -403,6 +405,7 @@ export function seed() {
       meterId: "m-rm-03",
       meterInterval: 500,
       lastMeter: 120400,
+      checklistId: "cl-lube",
     },
     {
       id: "pm-fm-07",
@@ -1366,6 +1369,18 @@ export function seed() {
         reason: "Oil sample window",
       },
     ] as DowntimeEvent[],
+    checklistTemplates: [
+      {
+        id: "cl-lube",
+        name: "Bearing lube route",
+        items: [
+          { id: "cl-lube-1", prompt: "Grease points taken", kind: "passfail" },
+          { id: "cl-lube-2", prompt: "Bearing temperature C", kind: "number", min: 20, max: 80 },
+          { id: "cl-lube-3", prompt: "What you saw", kind: "text" },
+        ],
+      },
+    ] as ChecklistTemplate[],
+    checklistRuns: [] as ChecklistRun[],
     nextWo: 18435,
     nextPo: 4419,
     nextSlip: 22,

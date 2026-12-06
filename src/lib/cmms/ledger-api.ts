@@ -3,6 +3,8 @@ import type { LedgerSnapshot } from "@/lib/cmms/mutate";
 import type {
   AssetInput,
   AssetStatus,
+  CheckAnswer,
+  CheckItem,
   CloseWoInput,
   FailureCodeKind,
   MeterUnit,
@@ -84,6 +86,27 @@ export const deleteAssetOnLedger = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { writeDeleteAsset } = await server();
     return writeDeleteAsset(data.id);
+  });
+
+export const saveChecklistOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { name: string; items: CheckItem[] }) => input)
+  .handler(async ({ data }) => {
+    const { writeChecklistTemplate } = await server();
+    return writeChecklistTemplate(data);
+  });
+
+export const attachChecklistOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { planId: string; templateId: string }) => input)
+  .handler(async ({ data }) => {
+    const { writeAttachChecklist } = await server();
+    return writeAttachChecklist(data.planId, data.templateId);
+  });
+
+export const recordChecklistOnLedger = createServerFn({ method: "POST" })
+  .validator((input: { templateId: string; woId: string; answers: CheckAnswer[] }) => input)
+  .handler(async ({ data }) => {
+    const { writeChecklistRun } = await server();
+    return writeChecklistRun(data);
   });
 
 export const logDowntimeOnLedger = createServerFn({ method: "POST" })

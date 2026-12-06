@@ -202,6 +202,39 @@ export type PmPlan = {
   meterInterval?: number;
   /** Meter value when the plan was last completed. */
   lastMeter?: number;
+  checklistId?: string;
+};
+
+export type CheckKind = "passfail" | "number" | "text";
+
+export type CheckItem = {
+  id: string;
+  prompt: string;
+  kind: CheckKind;
+  min?: number;
+  max?: number;
+};
+
+export type ChecklistTemplate = {
+  id: string;
+  name: string;
+  items: CheckItem[];
+};
+
+export type CheckAnswer = {
+  itemId: string;
+  pass?: boolean;
+  number?: number;
+  text?: string;
+};
+
+export type ChecklistRun = {
+  id: string;
+  templateId: string;
+  woId: string;
+  at: string;
+  by: string;
+  answers: CheckAnswer[];
 };
 
 export type DowntimeEvent = {
