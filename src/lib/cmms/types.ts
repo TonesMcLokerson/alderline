@@ -3,6 +3,8 @@ export const AREAS = ["Melt", "Cast", "Roll", "Finish", "Utilities", "Yard"] as 
 export type Area = (typeof AREAS)[number];
 export type Criticality = "A" | "B" | "C";
 export type AssetStatus = "running" | "degraded" | "down" | "standby";
+export const ASSET_LEVELS = ["site", "area", "line", "machine", "component"] as const;
+export type AssetLevel = (typeof ASSET_LEVELS)[number];
 export type WoType = "corrective" | "preventive" | "inspection";
 export type WoStatus = "open" | "in_progress" | "waiting_parts" | "completed" | "cancelled";
 export type Priority = "emergency" | "high" | "medium" | "low";
@@ -23,6 +25,30 @@ export type Asset = {
   condition: number;
   runtimeHours: number;
   replacementCost: number;
+  /** Missing on older ledgers. Those assets stay at the top of the tree. */
+  parentId?: string | null;
+  /** Missing on older ledgers. Those assets are treated as machines. */
+  level?: AssetLevel;
+  retired?: boolean;
+};
+
+export type AssetInput = {
+  id?: string;
+  tag: string;
+  name: string;
+  area: Area;
+  system: string;
+  criticality: Criticality;
+  status: AssetStatus;
+  manufacturer: string;
+  model: string;
+  installed: string;
+  designLifeYears: number;
+  condition: number;
+  runtimeHours: number;
+  replacementCost: number;
+  parentId: string | null;
+  level: AssetLevel;
 };
 
 export type WoPartLine = {

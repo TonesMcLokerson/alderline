@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AssetForm } from "@/components/cmms/asset-form";
 import {
   AssetBadge,
   controlClass,
@@ -8,26 +8,46 @@ import {
   Meter,
   Panel,
   RecBadge,
+  Segmented,
 } from "@/components/cmms/bits";
 import { StockFlag } from "@/components/cmms/stock-bits";
 import { conditionTone, lifeTone } from "@/lib/cmms/bands";
 import { Button } from "@/components/ui/button";
 import { WoCard } from "@/components/cmms/wo-card";
 import { dueLabel, hoursLabel, money, num, prettyDate, todayISO } from "@/lib/cmms/format";
-import { ageYears, assetSpend, lifePct, openWorkFor, recommendation } from "@/lib/cmms/metrics";
+import {
+  ancestorChain,
+  childrenOf,
+  flattenTree,
+  levelLabel,
+  rollup,
+  subtreeIds,
+} from "@/lib/cmms/hierarchy";
+import { ageYears, assetSpend, lifePct, recommendation } from "@/lib/cmms/metrics";
+import { can } from "@/lib/cmms/permissions";
 import { useCmms } from "@/lib/cmms/store";
-import type { AssetStatus } from "@/lib/cmms/types";
+import type { AssetLevel, AssetStatus } from "@/lib/cmms/types";
 import { cn } from "@/lib/utils";
 
 const STATUSES: AssetStatus[] = ["running", "degraded", "down", "standby"];
 
 export function AssetDetail({ assetId }: { assetId: string }) {
-  const asset = useCmms((s) => s.assets.find((a) => a.id === assetId));
+  const assets = useCmms((s) => s.assets);
+  const asset = assets.find((a) => a.id === assetId);
   const allPlans = useCmms((s) => s.plans);
   const allWork = useCmms((s) => s.workOrders);
-  const plans = allPlans.filter((p) => p.assetId === assetId);
-  const work = allWork.filter((wo) => wo.assetId === assetId);
   const setStatus = useCmms((s) => s.setAssetStatus);
+  const moveAsset = useCmms((s) => s.moveAsset);
+  const retireAsset = useCmms((s) => s.retireAsset);
+  const deleteAsset = useCmms((s) => s.deleteAsset);
+  const role = useCmms((s) => s.user?.role);
+  const mayEdit = role ? can(role, "asset.edit") : false;
+  const mayCreate = role ? can(role, "work.create") : false;
+  const [includeChildren, setIncludeChildren] = useState(true);
+  const [parentDraft, setParentDraft] = useState("");
+  const [structureError, setStructureError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [addingChild, setAddingChild] = useState(false);
   const setCondition = useCmms((s) => s.setCondition);
   const logRuntime = useCmms((s) => s.logRuntime);
   const openComposer = useCmms((s) => s.openComposer);
@@ -39,7 +59,10 @@ export function AssetDetail({ assetId }: { assetId: string }) {
   }, [asset]);
 
   useEffect(() => {
-    if (asset) setConditionDraft(String(asset.condition));
+    if (asset) {
+      setConditionDraft(String(asset.condition));
+      setParentDraft(asset.parentId ?? "");
+    }
   }, [asset]);
 
   if (!asset) {
@@ -60,9 +83,14 @@ export function AssetDetail({ assetId }: { assetId: string }) {
   const today = todayISO();
   const life = lifePct(asset, today);
   const call = recommendation(asset, today);
-  const spend = assetSpend(asset.id, work);
-  const open = openWorkFor(asset.id, work);
-  const sortedWork = [...work].sort((a, b) => b.openedAt.localeCompare(a.openedAt));
+  const summary = rollup(assets, asset.id, allWork, allPlans, includeChildren, today);
+  const spend = assetSpend(asset.id, allWork);
+  const sortedWork = [...summary.workOrders].sort((a, b) => b.openedAt.localeCompare(a.openedAt));
+  const chain = ancestorChain(assets, asset.id);
+  const childCount = childrenOf(assets, asset.id).length;
+  const blockedParents = new Set(subtreeIds(assets, asset.id, true));
+  const parents = flattenTree(assets).filter((row) => !blockedParents.has(row.asset.id));
+  const nextLevel = nextAssetLevel(asset.level ?? "machine");
 
   const facts = [
     ["Maker", asset.manufacturer],
@@ -77,13 +105,29 @@ export function AssetDetail({ assetId }: { assetId: string }) {
 
   return (
     <div>
-      <Link
-        to="/assets"
-        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary"
-      >
-        <ChevronLeft className="size-4" aria-hidden="true" />
-        Asset register
-      </Link>
+      <nav aria-label="Location" className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
+        <Link to="/assets" className="inline-flex min-h-11 items-center font-medium text-primary">
+          Register
+        </Link>
+        {chain.map((node, index) => (
+          <span key={node.id} className="inline-flex min-h-11 items-center gap-1">
+            <span className="text-muted" aria-hidden="true">
+              /
+            </span>
+            {index === chain.length - 1 ? (
+              <span className="font-medium">{node.name}</span>
+            ) : (
+              <Link
+                to="/assets/$assetId"
+                params={{ assetId: node.id }}
+                className="font-medium text-primary"
+              >
+                {node.name}
+              </Link>
+            )}
+          </span>
+        ))}
+      </nav>
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-mono text-[11px] font-medium tracking-[0.16em] text-muted uppercase">
@@ -93,7 +137,9 @@ export function AssetDetail({ assetId }: { assetId: string }) {
             {asset.name}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            {asset.area} · {asset.system} · class {asset.criticality}
+            {levelLabel(asset.level ?? "machine")} · {asset.area} · {asset.system} · class{" "}
+            {asset.criticality}
+            {asset.retired ? " · retired" : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -102,27 +148,189 @@ export function AssetDetail({ assetId }: { assetId: string }) {
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          onClick={() =>
-            openComposer({
-              assetId: asset.id,
-              type: "corrective",
-              priority: asset.criticality === "A" ? "high" : "medium",
-            })
-          }
-        >
-          Log break-fix
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() =>
-            openComposer({ assetId: asset.id, type: "inspection", priority: "medium" })
-          }
-        >
-          Log inspection
-        </Button>
-      </div>
+      {mayCreate ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button
+            onClick={() =>
+              openComposer({
+                assetId: asset.id,
+                type: "corrective",
+                priority: asset.criticality === "A" ? "high" : "medium",
+              })
+            }
+          >
+            Log break-fix
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              openComposer({ assetId: asset.id, type: "inspection", priority: "medium" })
+            }
+          >
+            Log inspection
+          </Button>
+        </div>
+      ) : null}
+
+      <Panel className="mt-4 p-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-base font-semibold">Branch</h2>
+          <Segmented
+            label="Roll-up"
+            value={includeChildren ? "branch" : "node"}
+            onChange={(value) => setIncludeChildren(value === "branch")}
+            options={[
+              { id: "branch", label: "Include children" },
+              { id: "node", label: "This node only" },
+            ]}
+          />
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border text-sm sm:grid-cols-3">
+          {(
+            [
+              ["Open work", String(summary.open)],
+              ["Overdue work", String(summary.overdue)],
+              [
+                "PM compliance",
+                summary.pmCompliance === null
+                  ? "No plans"
+                  : `${Math.round(summary.pmCompliance * 100)}%`,
+              ],
+              ["Parts cost", money(summary.partsCost)],
+              ["Labor cost", money(summary.laborCost)],
+              ["Plans", `${summary.plans - summary.plansOverdue} on time / ${summary.plans}`],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="bg-surface px-3 py-2.5">
+              <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                {label}
+              </dt>
+              <dd className="mt-0.5 font-mono tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-xs text-muted">
+          Costs are parts and labor on closed orders. The plans and work history below use the same
+          choice.
+        </p>
+      </Panel>
+
+      {mayEdit ? (
+        <Panel className="mt-4 grid gap-3 p-4">
+          <h2 className="text-base font-semibold">Place in the tree</h2>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+            <Button variant="secondary" onClick={() => setAddingChild(true)}>
+              Add child
+            </Button>
+            {childCount === 0 ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  void deleteAsset(asset.id).then((message) => {
+                    setStructureError(message ?? "");
+                  });
+                }}
+              >
+                Remove
+              </Button>
+            ) : null}
+            {!asset.retired ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  void retireAsset(asset.id).then((message) => {
+                    setStructureError(message ?? "");
+                  });
+                }}
+              >
+                Retire
+              </Button>
+            ) : null}
+          </div>
+          <form
+            className="grid gap-2 sm:grid-cols-[1fr_auto]"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void moveAsset(asset.id, parentDraft || null).then((message) => {
+                setStructureError(message ?? "");
+              });
+            }}
+          >
+            <label className="grid gap-1.5 text-sm">
+              <span className="font-medium">Move this branch under</span>
+              <select
+                className={controlClass}
+                value={parentDraft}
+                onChange={(e) => setParentDraft(e.target.value)}
+              >
+                <option value="">Top level</option>
+                {parents.map((row) => (
+                  <option key={row.asset.id} value={row.asset.id}>
+                    {`${"· ".repeat(row.depth)}${row.asset.tag} · ${row.asset.name}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button className="self-end" type="submit" variant="secondary">
+              Move
+            </Button>
+          </form>
+          {structureError ? (
+            <p className="text-sm text-danger" role="alert">
+              {structureError}
+            </p>
+          ) : null}
+        </Panel>
+      ) : null}
+
+      {editing ? (
+        <AssetForm
+          initial={{
+            id: asset.id,
+            tag: asset.tag,
+            name: asset.name,
+            area: asset.area,
+            system: asset.system,
+            criticality: asset.criticality,
+            status: asset.status,
+            manufacturer: asset.manufacturer,
+            model: asset.model,
+            installed: asset.installed,
+            designLifeYears: asset.designLifeYears,
+            condition: asset.condition,
+            runtimeHours: asset.runtimeHours,
+            replacementCost: asset.replacementCost,
+            parentId: asset.parentId ?? null,
+            level: asset.level ?? "machine",
+          }}
+          onClose={() => setEditing(false)}
+        />
+      ) : null}
+      {addingChild ? (
+        <AssetForm
+          initial={{
+            tag: "",
+            name: "",
+            area: asset.area,
+            system: asset.system,
+            criticality: asset.criticality,
+            status: "running",
+            manufacturer: "",
+            model: "",
+            installed: today,
+            designLifeYears: 20,
+            condition: 80,
+            runtimeHours: 0,
+            replacementCost: 0,
+            parentId: asset.id,
+            level: nextLevel,
+          }}
+          onClose={() => setAddingChild(false)}
+        />
+      ) : null}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Panel className="p-4">
@@ -170,76 +378,82 @@ export function AssetDetail({ assetId }: { assetId: string }) {
                   ? "Still in service, but it wants a closer look this year."
                   : "Inside its life and holding condition. Keep the plan."}
           </p>
-          <form
-            className="grid gap-2 sm:grid-cols-[1fr_auto]"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const n = Number(hours);
-              if (n > 0) {
-                void logRuntime(asset.id, n);
-                setHours("");
-              }
-            }}
-          >
-            <label className="grid gap-1.5 text-sm">
-              <span className="font-medium">Add runtime hours</span>
-              <input
-                className={controlClass}
-                inputMode="decimal"
-                value={hours}
-                onChange={(e) => setHours(e.target.value)}
-                placeholder="Hours since last reading"
-              />
-            </label>
-            <Button className="self-end" type="submit">
-              Log
-            </Button>
-          </form>
-          <form
-            className="grid gap-2 sm:grid-cols-[1fr_auto]"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const n = Number(condition);
-              if (Number.isFinite(n)) void setCondition(asset.id, n);
-            }}
-          >
-            <label className="grid gap-1.5 text-sm">
-              <span className="font-medium">Set condition, 0–100</span>
-              <input
-                className={controlClass}
-                inputMode="numeric"
-                value={condition}
-                onChange={(e) => setConditionDraft(e.target.value)}
-              />
-            </label>
-            <Button className="self-end" type="submit" variant="secondary">
-              Save
-            </Button>
-          </form>
+          {mayEdit ? (
+            <>
+              <form
+                className="grid gap-2 sm:grid-cols-[1fr_auto]"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const n = Number(hours);
+                  if (n > 0) {
+                    void logRuntime(asset.id, n);
+                    setHours("");
+                  }
+                }}
+              >
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-medium">Add runtime hours</span>
+                  <input
+                    className={controlClass}
+                    inputMode="decimal"
+                    value={hours}
+                    onChange={(e) => setHours(e.target.value)}
+                    placeholder="Hours since last reading"
+                  />
+                </label>
+                <Button className="self-end" type="submit">
+                  Log
+                </Button>
+              </form>
+              <form
+                className="grid gap-2 sm:grid-cols-[1fr_auto]"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const n = Number(condition);
+                  if (Number.isFinite(n)) void setCondition(asset.id, n);
+                }}
+              >
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-medium">Set condition, 0–100</span>
+                  <input
+                    className={controlClass}
+                    inputMode="numeric"
+                    value={condition}
+                    onChange={(e) => setConditionDraft(e.target.value)}
+                  />
+                </label>
+                <Button className="self-end" type="submit" variant="secondary">
+                  Save
+                </Button>
+              </form>
+            </>
+          ) : null}
         </Panel>
       </div>
 
-      <Panel className="mt-4 p-4">
-        <h2 className="text-base font-semibold">Operating status</h2>
-        <div
-          className="mt-3 inline-flex max-w-full flex-wrap gap-px overflow-hidden rounded-md border border-border bg-border"
-          role="group"
-          aria-label="Operating status"
-        >
-          {STATUSES.map((status) => (
-            <Button
-              key={status}
-              variant={asset.status === status ? "primary" : "secondary"}
-              className="rounded-none border-0"
-              onClick={() => {
-                void setStatus(asset.id, status);
-              }}
-            >
-              {status[0].toUpperCase() + status.slice(1)}
-            </Button>
-          ))}
-        </div>
-      </Panel>
+      {mayEdit ? (
+        <Panel className="mt-4 p-4">
+          <h2 className="text-base font-semibold">Operating status</h2>
+          <div
+            className="mt-3 inline-flex max-w-full flex-wrap gap-px overflow-hidden rounded-md border border-border bg-border"
+            role="group"
+            aria-label="Operating status"
+          >
+            {STATUSES.map((status) => (
+              <Button
+                key={status}
+                variant={asset.status === status ? "primary" : "secondary"}
+                className="rounded-none border-0"
+                onClick={() => {
+                  void setStatus(asset.id, status);
+                }}
+              >
+                {status[0].toUpperCase() + status.slice(1)}
+              </Button>
+            ))}
+          </div>
+        </Panel>
+      ) : null}
 
       <section className="mt-6">
         <h2 className="text-base font-semibold">Parts that fit</h2>
@@ -248,13 +462,13 @@ export function AssetDetail({ assetId }: { assetId: string }) {
 
       <section className="mt-6">
         <h2 className="text-base font-semibold">Plans</h2>
-        {plans.length === 0 ? (
+        {summary.planList.length === 0 ? (
           <div className="mt-3">
             <EmptyNote>No plan on this asset.</EmptyNote>
           </div>
         ) : (
           <ul className="mt-3 overflow-hidden rounded-lg border border-border bg-surface shadow-panel">
-            {plans.map((plan) => (
+            {summary.planList.map((plan) => (
               <li
                 key={plan.id}
                 className="border-b border-border px-4 py-3 text-sm last:border-b-0"
@@ -273,7 +487,7 @@ export function AssetDetail({ assetId }: { assetId: string }) {
 
       <section className="mt-6">
         <h2 className="text-base font-semibold">Work history</h2>
-        <p className="mt-1 text-sm text-muted">{open.length} open</p>
+        <p className="mt-1 text-sm text-muted">{summary.open} open</p>
         <div className="mt-3 grid gap-3">
           {sortedWork.map((wo) => (
             <WoCard key={wo.id} wo={wo} />
@@ -283,6 +497,13 @@ export function AssetDetail({ assetId }: { assetId: string }) {
       </section>
     </div>
   );
+}
+
+function nextAssetLevel(level: AssetLevel): AssetLevel {
+  if (level === "site") return "area";
+  if (level === "area") return "line";
+  if (level === "line") return "machine";
+  return "component";
 }
 
 function FittingParts({ assetId }: { assetId: string }) {

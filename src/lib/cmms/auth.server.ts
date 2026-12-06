@@ -3,7 +3,12 @@ import { deleteCookie, getRequest, setCookie } from "@tanstack/react-start/serve
 import { getSql } from "@/lib/db";
 import { isLockedOut, isRole, type Role } from "@/lib/cmms/permissions";
 
-function scryptKey(password: string, salt: Buffer, keylen: number, options: { N: number; r: number; p: number }) {
+function scryptKey(
+  password: string,
+  salt: Buffer,
+  keylen: number,
+  options: { N: number; r: number; p: number },
+) {
   return new Promise<Buffer>((resolve, reject) => {
     scrypt(password, salt, keylen, options, (err, key) => {
       if (err) reject(err);

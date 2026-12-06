@@ -1,5 +1,6 @@
 import { withTransaction, type Sql } from "@/lib/db";
 import { todayISO } from "@/lib/cmms/format";
+import { migrateAssets } from "@/lib/cmms/hierarchy";
 import { assertLedgerAccess, type SessionUser } from "@/lib/cmms/ledger-access.server";
 import { can, canTouchAssignee, type LedgerAction } from "@/lib/cmms/permissions";
 import {
@@ -18,7 +19,11 @@ import {
   receivePurchaseOrder,
   releasePlan,
   removeDraftLine,
+  retireAsset,
+  deleteAsset,
   restoreSample,
+  saveAsset,
+  moveAsset,
   returnPart,
   savePart,
   setAssetStatus,
@@ -30,6 +35,7 @@ import {
 } from "@/lib/cmms/mutate";
 import { seed } from "@/lib/cmms/seed";
 import type {
+  AssetInput,
   AssetStatus,
   CloseWoInput,
   CreateWoInput,
@@ -51,8 +57,8 @@ type Row = {
 };
 
 function parseDoc(doc: LedgerData | string): LedgerData {
-  if (typeof doc === "string") return JSON.parse(doc) as LedgerData;
-  return doc;
+  const data = (typeof doc === "string" ? JSON.parse(doc) : doc) as LedgerData;
+  return { ...data, assets: migrateAssets(data.assets ?? []) };
 }
 
 function toSnapshot(row: Row): LedgerSnapshot {
@@ -205,6 +211,22 @@ export function writeComplete(id: string, close: CloseWoInput) {
     if (blocked?.error) return blocked;
     return completeWorkOrder(data, id, close);
   });
+}
+
+export function writeSaveAsset(input: AssetInput) {
+  return commit("asset.edit", (data) => saveAsset(data, input));
+}
+
+export function writeMoveAsset(id: string, parentId: string | null) {
+  return commit("asset.edit", (data) => moveAsset(data, id, parentId));
+}
+
+export function writeRetireAsset(id: string) {
+  return commit("asset.edit", (data) => retireAsset(data, id));
+}
+
+export function writeDeleteAsset(id: string) {
+  return commit("asset.edit", (data) => deleteAsset(data, id));
 }
 
 export function writeAssetStatus(id: string, status: AssetStatus) {

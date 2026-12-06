@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { EmptyNote, PageIntro, SearchField, Segmented } from "@/components/cmms/bits";
+import { NodeFilter } from "@/components/cmms/node-filter";
 import { Button } from "@/components/ui/button";
 import { WoCard } from "@/components/cmms/wo-card";
 import { isOpenStatus } from "@/lib/cmms/format";
+import { subtreeIds } from "@/lib/cmms/hierarchy";
 import { useCmms } from "@/lib/cmms/store";
 import type { WoStatus, WoType } from "@/lib/cmms/types";
 
@@ -26,10 +28,12 @@ const STATUSES: { id: StatusFilter; label: string }[] = [
 
 export function WorkView() {
   const workOrders = useCmms((s) => s.workOrders);
+  const assets = useCmms((s) => s.assets);
   const openComposer = useCmms((s) => s.openComposer);
   const [type, setType] = useState<TypeFilter>("all");
   const [status, setStatus] = useState<StatusFilter>("open");
   const [query, setQuery] = useState("");
+  const [nodeId, setNodeId] = useState("");
 
   useEffect(() => {
     document.title = "Work orders · Alderline";
@@ -37,7 +41,9 @@ export function WorkView() {
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const scope = nodeId ? new Set(subtreeIds(assets, nodeId, true)) : null;
     return workOrders
+      .filter((wo) => (scope ? scope.has(wo.assetId) : true))
       .filter((wo) => (type === "all" ? true : wo.type === type))
       .filter((wo) => {
         if (status === "all") return true;
@@ -54,7 +60,7 @@ export function WorkView() {
         const rank = { emergency: 0, high: 1, medium: 2, low: 3 };
         return a.dueAt.localeCompare(b.dueAt) || rank[a.priority] - rank[b.priority];
       });
-  }, [workOrders, type, status, query]);
+  }, [workOrders, assets, type, status, query, nodeId]);
 
   return (
     <div>
@@ -74,7 +80,8 @@ export function WorkView() {
         placeholder="Search number, title, or assignee"
         label="Search work orders"
       />
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <NodeFilter id="work-location" value={nodeId} onChange={setNodeId} />
         <Segmented label="Type" value={type} onChange={setType} options={TYPES} />
         <Segmented label="Status" value={status} onChange={setStatus} options={STATUSES} />
       </div>

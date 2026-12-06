@@ -10,6 +10,11 @@ describe("plant roles", () => {
     assert.equal(can("storeroom", "po.receive"), true);
     assert.equal(can("readonly", "work.create"), false);
     assert.equal(can("admin", "restore"), true);
+    assert.equal(can("admin", "asset.edit"), true);
+    assert.equal(can("planner", "asset.edit"), true);
+    assert.equal(can("technician", "asset.edit"), false);
+    assert.equal(can("storeroom", "asset.edit"), false);
+    assert.equal(can("readonly", "asset.edit"), false);
   });
 
   it("lets a technician change only orders assigned to them", () => {

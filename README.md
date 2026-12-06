@@ -69,15 +69,23 @@ If you forget the variables, the first visitor sees a one-time "Create the admin
 
 Sign-in is required for every ledger read and write. The server checks the session cookie in `assertLedgerAccess()` before it touches the database.
 
-| Role       | What they can do                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------- |
-| Admin      | Everything, including people, passwords, and Restore sample plant                                       |
-| Planner    | Work orders, preventive releases, asset edits, and purchase orders (not receiving, not the crib counts) |
-| Technician | Create work, and update or issue parts only on orders assigned to them                                  |
-| Storeroom  | Parts, stock counts, and receiving purchase orders                                                      |
-| Read-only  | Look, not change                                                                                        |
+| Role       | What they can do                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Admin      | Everything, including people, passwords, and Restore sample plant                                                       |
+| Planner    | Work orders, preventive releases, the asset tree, asset edits, and purchase orders (not receiving, not the crib counts) |
+| Technician | Create work, and update or issue parts only on orders assigned to them                                                  |
+| Storeroom  | Parts, stock counts, and receiving purchase orders                                                                      |
+| Read-only  | Look, not change                                                                                                        |
 
 A technician's name on their account must match the assignee name on the work order.
+
+### Asset tree
+
+Assets nest to any depth. The levels you can assign are site, area, line, machine, and component. Each asset has an optional parent. The server rejects a move that would put an asset inside its own branch, and it will not retire or remove a parent that still has children.
+
+The sample plant is arranged as River Works, then area, then line, then the machines that were already on the register. A ledger that was saved before the tree existed is left alone: those assets stay at the top level and are treated as machines. Restoring the sample plant loads the nested River Works tree.
+
+Open work, overdue work, PM compliance, and parts and labor cost on an asset page add up everything underneath that node. Choose "This node only" to ignore the children. Work orders, the preventive schedule, and the parts list can filter to a node and its children. Admin and Planner can add assets, edit them, and move a branch. Everyone else can look.
 
 ### Before real plant data
 
@@ -88,8 +96,8 @@ The URL is on the internet, but the ledger itself now requires a password. Still
 | Path              | What it is                                                                                           |
 | ----------------- | ---------------------------------------------------------------------------------------------------- |
 | `/`               | Shift board: down assets, open break-fixes, overdue plans, downtime, low stock, open purchase orders |
-| `/assets`         | Asset register                                                                                       |
-| `/assets/$id`     | One asset: identity, condition, runtime, parts that fit, plans, work history                         |
+| `/assets`         | Asset tree (site, area, line, machine, component) and the machine register                           |
+| `/assets/$id`     | One asset: breadcrumbs, roll-ups for the branch, condition, plans, work history                      |
 | `/work`           | Work orders. Issue storeroom parts onto an open order                                                |
 | `/parts`          | Spare parts crib: bins, reorder points, stock history                                                |
 | `/parts/$id`      | One part: quantity, assets it fits, adjustments                                                      |
