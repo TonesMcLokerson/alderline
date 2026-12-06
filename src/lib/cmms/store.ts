@@ -17,7 +17,10 @@ import {
   receivePurchaseOrderOnLedger,
   releasePlanOnLedger,
   removeDraftLineOnLedger,
+  attachChecklistOnLedger,
   logDowntimeOnLedger,
+  recordChecklistOnLedger,
+  saveChecklistOnLedger,
   recordReadingOnLedger,
   restoreLedger,
   saveMeterOnLedger,
@@ -41,6 +44,8 @@ import type { SessionUser } from "@/lib/cmms/auth.server";
 import type {
   AssetInput,
   AssetStatus,
+  CheckAnswer,
+  CheckItem,
   CloseWoInput,
   FailureCodeKind,
   MeterUnit,
@@ -97,6 +102,9 @@ type CmmsState = LedgerData & {
   setFailureCodeActive: (id: string, active: boolean) => Promise<string | null>;
   saveMeter: (input: { assetId: string; name: string; unit: MeterUnit }) => Promise<string | null>;
   recordReading: (input: { meterId: string; value: number; at: string }) => Promise<string | null>;
+  saveChecklist: (input: { name: string; items: CheckItem[] }) => Promise<string | null>;
+  attachChecklist: (planId: string, templateId: string) => Promise<string | null>;
+  recordChecklist: (input: { templateId: string; woId: string; answers: CheckAnswer[] }) => Promise<string | null>;
   logDowntime: (input: {
     assetId: string;
     start: string;
@@ -341,6 +349,21 @@ export const useCmms = create<CmmsState>()((set, get) => ({
   },
   recordReading: async (input) => {
     const result = await tracked(() => recordReadingOnLedger({ data: input }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  saveChecklist: async (input) => {
+    const result = await tracked(() => saveChecklistOnLedger({ data: input }));
+    set(applySnapshot(result.snapshot));
+    return result.error ?? result.value;
+  },
+  attachChecklist: async (planId, templateId) => {
+    const result = await tracked(() => attachChecklistOnLedger({ data: { planId, templateId } }));
+    set(applySnapshot(result.snapshot));
+    return result.error;
+  },
+  recordChecklist: async (input) => {
+    const result = await tracked(() => recordChecklistOnLedger({ data: input }));
     set(applySnapshot(result.snapshot));
     return result.error;
   },

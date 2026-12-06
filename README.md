@@ -87,6 +87,10 @@ The sample plant is arranged as River Works, then area, then line, then the mach
 
 Open work, overdue work, PM compliance, and parts and labor cost on an asset page add up everything underneath that node. Choose "This node only" to ignore the children. Work orders, the preventive schedule, and the parts list can filter to a node and its children. Admin and Planner can add assets, edit them, and move a branch. Everyone else can look.
 
+### Checklists
+
+A planner can attach a checklist to a preventive plan: pass or fail, a number with limits, or a note. The technician fills it in on the work order. A failed item opens a follow-up break-fix order in one tap. Saved lists stay on that order. An existing plant starts with no checklists. The sample lube route is only on a fresh or restored sample.
+
 ### Downtime
 
 Log planned or unplanned downtime on an asset, with a start, an end, a reason, and an optional work order. Availability for an asset is the share of the window that is not inside a downtime event. Overlapping events on the same asset count once. A tree node averages that figure across the machines and components under it. Reports add a work order's downtime hours only when no event points at that order. An existing plant starts with an empty event list. Sample events are only on a fresh or restored sample.

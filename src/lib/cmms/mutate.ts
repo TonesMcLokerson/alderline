@@ -6,6 +6,8 @@ import { isLowStock, reorderBuyQty, statusAfterReceive, whole } from "@/lib/cmms
 import { seed } from "@/lib/cmms/seed";
 import type {
   AssetStatus,
+  CheckAnswer,
+  CheckItem,
   CloseWoInput,
   DowntimeEvent,
   FailureCodeKind,
@@ -70,6 +72,8 @@ export function emptyLedger(): LedgerData {
     meters: [],
     meterReadings: [],
     downtimeEvents: [],
+    checklistTemplates: [],
+    checklistRuns: [],
     nextWo: 1,
     nextPo: 1,
     nextSlip: 1,
@@ -106,6 +110,8 @@ export function ledgerFromUnknown(raw: unknown): LedgerData | null {
     meters: Array.isArray(data.meters) ? data.meters : [],
     meterReadings: Array.isArray(data.meterReadings) ? data.meterReadings : [],
     downtimeEvents: Array.isArray(data.downtimeEvents) ? data.downtimeEvents : [],
+    checklistTemplates: Array.isArray(data.checklistTemplates) ? data.checklistTemplates : [],
+    checklistRuns: Array.isArray(data.checklistRuns) ? data.checklistRuns : [],
     nextWo: typeof data.nextWo === "number" ? data.nextWo : fresh.nextWo,
     nextPo: typeof data.nextPo === "number" ? data.nextPo : fresh.nextPo,
     nextSlip: typeof data.nextSlip === "number" ? data.nextSlip : fresh.nextSlip,
@@ -899,6 +905,74 @@ export function setFailureCodeActive(
       failureCodes: data.failureCodes.map((item) => (item.id === id ? { ...item, active } : item)),
     },
     null,
+  );
+}
+
+export function saveChecklistTemplate(
+  data: LedgerData,
+  input: { name: string; items: CheckItem[] },
+): Mutation<string> {
+  const name = input.name.trim();
+  if (name.length < 2) return fail(data, "Name the checklist.");
+  if (input.items.length === 0) return fail(data, "Add at least one item.");
+  const id = `cl-${data.nextSlip}`;
+  return ok(
+    {
+      ...data,
+      nextSlip: data.nextSlip + 1,
+      checklistTemplates: [
+        ...data.checklistTemplates,
+        {
+          id,
+          name,
+          items: input.items.map((item, index) => ({ ...item, id: item.id || `${id}-${index}` })),
+        },
+      ],
+    },
+    id,
+  );
+}
+
+export function attachChecklist(data: LedgerData, planId: string, templateId: string): Mutation<null> {
+  if (!data.plans.some((plan) => plan.id === planId)) return fail(data, "That plan is not on the schedule.");
+  if (!data.checklistTemplates.some((template) => template.id === templateId)) {
+    return fail(data, "That checklist is not in the library.");
+  }
+  return ok(
+    {
+      ...data,
+      plans: data.plans.map((plan) => (plan.id === planId ? { ...plan, checklistId: templateId } : plan)),
+    },
+    null,
+  );
+}
+
+export function recordChecklist(
+  data: LedgerData,
+  input: { templateId: string; woId: string; by: string; answers: CheckAnswer[] },
+): Mutation<string> {
+  if (!data.checklistTemplates.some((template) => template.id === input.templateId)) {
+    return fail(data, "That checklist is not in the library.");
+  }
+  if (!data.workOrders.some((wo) => wo.id === input.woId)) return fail(data, "That work order is not in the ledger.");
+  const id = `clr-${data.nextSlip}`;
+  return ok(
+    {
+      ...data,
+      nextSlip: data.nextSlip + 1,
+      checklistRuns: [
+        {
+          id,
+          templateId: input.templateId,
+          woId: input.woId,
+          at: todayISO(),
+          by: input.by,
+          answers: input.answers,
+        },
+        ...data.checklistRuns,
+      ],
+    },
+    id,
   );
 }
 
