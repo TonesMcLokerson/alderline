@@ -1,11 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { AssetBadge, PageIntro, Panel, PriorityBadge, Stat } from "@/components/cmms/bits";
+import {
+  AssetBadge,
+  EmptyNote,
+  PageIntro,
+  Panel,
+  PriorityBadge,
+  Stat,
+} from "@/components/cmms/bits";
 import { DowntimeChart } from "@/components/cmms/downtime-chart";
-import { dueLabel, hoursLabel, num, todayISO, addDaysISO } from "@/lib/cmms/format";
+import { dueLabel, hoursLabel, num, todayISO, addDaysISO, isOpenStatus } from "@/lib/cmms/format";
 import { downtimeByArea, downtimeSince, meanResponseDays } from "@/lib/cmms/metrics";
 import { useCmms } from "@/lib/cmms/store";
-import { isOpenStatus } from "@/lib/cmms/format";
 
 export function Board() {
   const assets = useCmms((s) => s.assets);
@@ -20,6 +26,7 @@ export function Board() {
 
   const down = assets.filter((a) => a.status === "down");
   const degraded = assets.filter((a) => a.status === "degraded");
+  const unhealthy = down.length + degraded.length;
   const breakFix = workOrders.filter((wo) => wo.type === "corrective" && isOpenStatus(wo.status));
   const overduePlans = plans.filter((p) => p.nextDue < today);
   const dueWeek = plans
@@ -30,8 +37,15 @@ export function Board() {
   const chart = downtimeByArea(workOrders, assets, today, 90);
   const attentionAssets = [...down, ...degraded];
   const hotWork = workOrders
-    .filter((wo) => isOpenStatus(wo.status) && (wo.priority === "emergency" || wo.priority === "high"))
+    .filter(
+      (wo) => isOpenStatus(wo.status) && (wo.priority === "emergency" || wo.priority === "high"),
+    )
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  const crew = technicians.map((tech) => ({
+    tech,
+    count: workOrders.filter((wo) => wo.assignee === tech.name && isOpenStatus(wo.status)).length,
+  }));
+  const peak = Math.max(1, ...crew.map((row) => row.count));
 
   return (
     <div>
@@ -43,107 +57,178 @@ export function Board() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Not healthy"
-          value={String(down.length + degraded.length)}
+          value={String(unhealthy)}
           detail={`${down.length} down · ${degraded.length} degraded`}
+          tone={unhealthy > 0 ? "danger" : "good"}
         />
-        <Stat label="Open break-fix" value={String(breakFix.length)} detail={`${hotWork.filter((w) => w.type === "corrective").length} high or emergency`} />
-        <Stat label="Overdue plans" value={String(overduePlans.length)} detail="Preventive work past its date" />
+        <Stat
+          label="Open break-fix"
+          value={String(breakFix.length)}
+          detail={`${hotWork.filter((w) => w.type === "corrective").length} high or emergency`}
+          tone={breakFix.length > 0 ? "warn" : "good"}
+        />
+        <Stat
+          label="Overdue plans"
+          value={String(overduePlans.length)}
+          detail="Preventive work past its date"
+          tone={overduePlans.length > 0 ? "danger" : "good"}
+        />
         <Stat
           label="Downtime, 30 days"
           value={hoursLabel(Math.round(downtime * 10) / 10)}
-          detail={response == null ? "No closed break-fix in 90 days" : `Mean close ${num(response, 1)} days`}
+          detail={
+            response == null
+              ? "No closed break-fix in 90 days"
+              : `Mean close ${num(response, 1)} days`
+          }
+          tone="info"
         />
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-5">
-        <Panel className="lg:col-span-3">
+      <div className="mt-6 grid gap-4 lg:grid-cols-5">
+        <Panel className="p-4 lg:col-span-3">
           <h2 className="text-base font-semibold">Needs a decision</h2>
-          <ul className="mt-3 divide-y divide-border">
-            {attentionAssets.map((asset) => (
-              <li key={asset.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <div className="min-w-0">
-                  <Link to="/assets/$assetId" params={{ assetId: asset.id }} className="font-medium hover:underline">
-                    {asset.tag}
-                  </Link>
-                  <p className="text-sm text-muted">
-                    {asset.name} · {asset.area} · criticality {asset.criticality}
-                  </p>
-                </div>
-                <AssetBadge status={asset.status} />
-              </li>
-            ))}
-            {attentionAssets.length === 0 ? <li className="py-3 text-sm text-muted">Every asset is running or on standby.</li> : null}
-          </ul>
-          <h3 className="mt-2 text-sm font-semibold">Priority work still open</h3>
-          <ul className="mt-1 divide-y divide-border">
-            {hotWork.map((wo) => {
-              const asset = assets.find((a) => a.id === wo.assetId);
-              return (
-                <li key={wo.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+          {attentionAssets.length === 0 ? (
+            <div className="mt-3">
+              <EmptyNote>Every asset is running or on standby.</EmptyNote>
+            </div>
+          ) : (
+            <ul className="mt-2">
+              {attentionAssets.map((asset) => (
+                <li
+                  key={asset.id}
+                  className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 first:border-t-0"
+                >
                   <div className="min-w-0">
-                    <p className="font-medium">{wo.title}</p>
+                    <Link
+                      to="/assets/$assetId"
+                      params={{ assetId: asset.id }}
+                      className="font-mono text-sm font-medium tracking-tight hover:text-primary"
+                    >
+                      {asset.tag}
+                    </Link>
                     <p className="text-sm text-muted">
-                      {wo.number} · {asset?.tag} · {wo.assignee} · {dueLabel(wo.dueAt, today)}
+                      {asset.name} · {asset.area} · criticality {asset.criticality}
                     </p>
                   </div>
-                  <PriorityBadge priority={wo.priority} />
+                  <AssetBadge status={asset.status} />
                 </li>
-              );
-            })}
-            {hotWork.length === 0 ? <li className="py-3 text-sm text-muted">No high or emergency orders open.</li> : null}
-          </ul>
+              ))}
+            </ul>
+          )}
+          <h3 className="mt-4 text-sm font-semibold">Priority work still open</h3>
+          {hotWork.length === 0 ? (
+            <div className="mt-3">
+              <EmptyNote>No high or emergency orders open.</EmptyNote>
+            </div>
+          ) : (
+            <ul className="mt-1">
+              {hotWork.map((wo) => {
+                const asset = assets.find((a) => a.id === wo.assetId);
+                const due = dueLabel(wo.dueAt, today);
+                return (
+                  <li
+                    key={wo.id}
+                    className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium">{wo.title}</p>
+                      <p className="text-sm text-muted">
+                        <span className="font-mono">{wo.number}</span>
+                        {" · "}
+                        {asset?.tag} · {wo.assignee} ·{" "}
+                        <span
+                          className={
+                            due.includes("overdue") ? "font-medium text-danger" : undefined
+                          }
+                        >
+                          {due}
+                        </span>
+                      </p>
+                    </div>
+                    <PriorityBadge priority={wo.priority} />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Panel>
 
-        <Panel className="lg:col-span-2">
+        <Panel className="p-4 lg:col-span-2">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-base font-semibold">Due this week</h2>
-            <Link to="/schedule" className="text-sm font-medium text-primary">
+            <Link
+              to="/schedule"
+              className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+            >
               Schedule
             </Link>
           </div>
-          <ul className="mt-3 divide-y divide-border">
-            {dueWeek.map((plan) => {
-              const asset = assets.find((a) => a.id === plan.assetId);
-              return (
-                <li key={plan.id} className="py-3">
-                  <p className="font-medium">{plan.title}</p>
-                  <p className="text-sm text-muted">
-                    {asset?.tag} · {plan.trade} · {dueLabel(plan.nextDue, today)}
-                  </p>
-                </li>
-              );
-            })}
-            {dueWeek.length === 0 ? <li className="py-3 text-sm text-muted">Nothing due in the next seven days.</li> : null}
-          </ul>
+          {dueWeek.length === 0 ? (
+            <div className="mt-3">
+              <EmptyNote>Nothing due in the next seven days.</EmptyNote>
+            </div>
+          ) : (
+            <ul className="mt-2">
+              {dueWeek.map((plan) => {
+                const asset = assets.find((a) => a.id === plan.assetId);
+                const due = dueLabel(plan.nextDue, today);
+                return (
+                  <li key={plan.id} className="border-t border-border py-3 first:border-t-0">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="font-medium">{plan.title}</p>
+                      <p className={cnDue(due)}>{due}</p>
+                    </div>
+                    <p className="mt-0.5 text-sm text-muted">
+                      <span className="font-mono">{asset?.tag}</span> · {plan.trade}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Panel>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-5">
-        <Panel className="lg:col-span-3">
+        <Panel className="p-4 lg:col-span-3">
           <h2 className="text-base font-semibold">Downtime by area, 90 days</h2>
-          <p className="mt-1 text-sm text-muted">Hours logged on work orders, including jobs still open.</p>
+          <p className="mt-1 text-sm text-muted">
+            Hours logged on work orders, including jobs still open.
+          </p>
           <div className="mt-3">
             <DowntimeChart data={chart} />
           </div>
         </Panel>
-        <Panel className="lg:col-span-2">
+        <Panel className="p-4 lg:col-span-2">
           <h2 className="text-base font-semibold">Crew load</h2>
           <p className="mt-1 text-sm text-muted">Open orders on each person.</p>
-          <ul className="mt-3 divide-y divide-border">
-            {technicians.map((tech) => {
-              const load = workOrders.filter((wo) => wo.assignee === tech.name && isOpenStatus(wo.status));
-              return (
-                <li key={tech.id} className="flex items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="font-medium">{tech.name}</p>
-                    <p className="text-sm text-muted">
-                      {tech.trade} · {tech.shift}
-                    </p>
+          <ul className="mt-2">
+            {crew.map(({ tech, count }) => (
+              <li
+                key={tech.id}
+                className="flex items-center justify-between gap-3 border-t border-border py-3 first:border-t-0"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium">{tech.name}</p>
+                  <p className="text-sm text-muted">
+                    {tech.trade} · {tech.shift}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div
+                    className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-2"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${(count / peak) * 100}%` }}
+                    />
                   </div>
-                  <p className="font-mono text-lg tabular-nums">{load.length}</p>
-                </li>
-              );
-            })}
+                  <p className="w-6 text-right font-mono text-sm tabular-nums">{count}</p>
+                </div>
+              </li>
+            ))}
           </ul>
         </Panel>
       </div>
@@ -151,3 +236,8 @@ export function Board() {
   );
 }
 
+function cnDue(due: string) {
+  if (due.includes("overdue")) return "shrink-0 text-sm font-medium text-danger";
+  if (due === "Due today") return "shrink-0 text-sm font-medium text-warn";
+  return "shrink-0 text-sm text-muted";
+}

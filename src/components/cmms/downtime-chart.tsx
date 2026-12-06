@@ -20,7 +20,11 @@ export function DowntimeChart({ data }: { data: AreaHours[] }) {
 
   return (
     <div>
-      {Impl ? <Impl data={data} /> : <div className="h-64 rounded-md bg-surface-2" />}
+      {Impl ? (
+        <Impl data={data} />
+      ) : (
+        <div className="h-64 rounded-md bg-surface-2" aria-hidden="true" />
+      )}
       <ul className="sr-only">
         {data.map((row) => (
           <li key={row.area}>

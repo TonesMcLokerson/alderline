@@ -22,7 +22,20 @@ function shiftName(hour: number) {
   return "Nights";
 }
 
-function Clock() {
+function Mark() {
+  return (
+    <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden="true">
+      <rect width="32" height="32" rx="6" fill="#1d313d" />
+      <path
+        fill="#eef3f6"
+        d="M16 6.2 6.6 23.2h4.1l1.6-3.5h7.4l1.6 3.5h4.1L16 6.2zm0 6.9 2.1 4.7h-4.2L16 13.1z"
+      />
+      <rect x="0" y="28" width="32" height="4" fill="#d4a656" />
+    </svg>
+  );
+}
+
+function Clock({ onRail, compact }: { onRail?: boolean; compact?: boolean }) {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -30,20 +43,37 @@ function Clock() {
     const id = window.setInterval(tick, 30_000);
     return () => window.clearInterval(id);
   }, []);
-  if (!now) return <span className="font-mono text-sm text-muted">River Works</span>;
-  const label = now.toLocaleString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  if (!now) {
+    return (
+      <span className={cn("font-mono text-sm", onRail ? "text-rail-muted" : "text-muted")}>
+        River Works
+      </span>
+    );
+  }
+  const label = compact
+    ? now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+    : now.toLocaleString("en-GB", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
   return (
-    <p className="text-right">
-      <time className="block font-mono text-sm tabular-nums text-fg" dateTime={now.toISOString()}>
+    <p className={compact ? "text-right" : undefined}>
+      <time
+        className={cn(
+          "block font-mono text-sm tabular-nums",
+          onRail || compact ? "text-rail-fg" : "text-fg",
+        )}
+        dateTime={now.toISOString()}
+      >
         {label}
       </time>
-      <span className="text-xs text-muted">{shiftName(now.getHours())} shift</span>
+      <span className={cn("text-xs", onRail || compact ? "text-rail-muted" : "text-muted")}>
+        {shiftName(now.getHours())}
+        {compact ? "" : " shift"}
+      </span>
     </p>
   );
 }
@@ -52,16 +82,22 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
   return (
     <>
       {NAV.map((item) => {
-        const active = item.to === "/" ? pathname === "/" : pathname === item.to || pathname.startsWith(`${item.to}/`);
+        const active =
+          item.to === "/"
+            ? pathname === "/"
+            : pathname === item.to || pathname.startsWith(`${item.to}/`);
         const Icon = item.icon;
         return (
           <Link
             key={item.to}
             to={item.to}
             onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-11 items-center gap-2 rounded-sm px-3 text-sm font-medium",
-              active ? "bg-primary text-primary-fg" : "text-fg hover:bg-surface-2",
+              "flex min-h-11 shrink-0 items-center gap-2.5 rounded-md px-3 text-sm font-medium focus-visible:outline-accent",
+              active
+                ? "bg-rail-active text-rail-fg shadow-[inset_3px_0_0_0_var(--color-accent)]"
+                : "text-rail-muted hover:bg-white/10 hover:text-rail-fg",
             )}
           >
             <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -72,6 +108,8 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
     </>
   );
 }
+
+const lightAction = "bg-surface text-fg hover:bg-white focus-visible:ring-offset-rail";
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -84,44 +122,91 @@ export function Shell({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-bg text-fg">
-      <header className="sticky top-0 z-30 border-b border-border bg-bg">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
-          <Link to="/" className="min-w-0">
-            <span className="block text-lg font-semibold tracking-tight">Alderline</span>
-            <span className="block text-xs text-muted">River Works · reliability desk</span>
-          </Link>
-          <div className="flex items-center gap-3">
-            <Clock />
-            <Button className="hidden sm:inline-flex" onClick={() => openComposer()}>
-              New work order
-            </Button>
-            <Button className="sm:hidden" size="sm" onClick={() => openComposer()} aria-label="New work order">
-              New
-            </Button>
-          </div>
-        </div>
-        <nav className="flex gap-2 overflow-x-auto px-4 pb-3 md:hidden" aria-label="Sections">
+    <div className="min-h-dvh bg-bg text-fg lg:grid lg:grid-cols-[13.75rem_minmax(0,1fr)]">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium"
+      >
+        Skip to content
+      </a>
+      <aside className="sticky top-0 z-30 hidden h-dvh flex-col overflow-y-auto bg-rail text-rail-fg lg:flex">
+        <Link to="/" className="flex items-center gap-3 px-4 pt-5 pb-4">
+          <Mark />
+          <span className="min-w-0">
+            <span className="block text-base font-semibold tracking-tight text-rail-fg">
+              Alderline
+            </span>
+            <span className="block text-xs text-rail-muted">River Works</span>
+          </span>
+        </Link>
+        <nav className="grid gap-1 px-3" aria-label="Sections">
           <NavLinks pathname={pathname} />
         </nav>
-      </header>
-      <div className="mx-auto flex w-full max-w-7xl">
-        <aside className="sticky top-24 hidden w-52 shrink-0 flex-col px-3 py-5 md:flex">
-          <nav className="grid gap-1" aria-label="Sections">
+        <div className="mt-auto grid gap-3 border-t border-white/10 p-4">
+          <Clock onRail />
+          <Button className={cn("w-full", lightAction)} onClick={() => openComposer()}>
+            New work order
+          </Button>
+          <p className="text-xs leading-relaxed text-rail-muted">
+            Sample mill. Changes stay in this browser.
+          </p>
+          <button
+            type="button"
+            className="min-h-11 text-left text-sm font-medium text-accent focus-visible:outline-accent"
+            onClick={() => setConfirmRestore(true)}
+          >
+            Restore sample plant
+          </button>
+        </div>
+      </aside>
+
+      <div className="min-w-0">
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-rail text-rail-fg lg:hidden">
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <Link to="/" className="flex min-w-0 items-center gap-2.5">
+              <Mark />
+              <span className="min-w-0">
+                <span className="block truncate text-base font-semibold tracking-tight">
+                  Alderline
+                </span>
+                <span className="block text-xs text-rail-muted">River Works</span>
+              </span>
+            </Link>
+            <div className="flex items-center gap-2">
+              <Clock compact />
+              <Button
+                className={cn("hidden sm:inline-flex", lightAction)}
+                onClick={() => openComposer()}
+              >
+                New work order
+              </Button>
+              <Button
+                className={cn("sm:hidden", lightAction)}
+                size="sm"
+                onClick={() => openComposer()}
+                aria-label="New work order"
+              >
+                New
+              </Button>
+            </div>
+          </div>
+          <nav className="flex flex-wrap gap-1 px-3 pb-3" aria-label="Sections">
             <NavLinks pathname={pathname} />
           </nav>
-          <div className="mt-8 grid gap-2 px-1">
-            <p className="text-xs text-muted">Sample mill. Changes stay in this browser.</p>
-            <button type="button" className="min-h-11 text-left text-sm font-medium text-primary" onClick={() => setConfirmRestore(true)}>
-              Restore sample plant
-            </button>
-          </div>
-        </aside>
-        <main className="min-w-0 flex-1 px-4 py-5 md:px-6 md:py-6">
+        </header>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-7xl px-4 py-5 outline-none md:px-6 md:py-6 lg:px-8 lg:py-7"
+        >
           {children}
-          <div className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-4 md:hidden">
+          <div className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-4 lg:hidden">
             <p className="text-xs text-muted">Sample mill. Changes stay in this browser.</p>
-            <button type="button" className="min-h-11 shrink-0 text-sm font-medium text-primary" onClick={() => setConfirmRestore(true)}>
+            <button
+              type="button"
+              className="min-h-11 shrink-0 text-sm font-medium text-primary"
+              onClick={() => setConfirmRestore(true)}
+            >
               Restore sample
             </button>
           </div>
@@ -134,29 +219,32 @@ export function Shell({ children }: { children: ReactNode }) {
         onOpenChange={setConfirmRestore}
         title="Restore the sample plant?"
         description="Work orders, meter readings, and status changes you made here will be replaced with the original River Works set."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmRestore(false)}>
+              Keep my ledger
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                restore();
+                setConfirmRestore(false);
+              }}
+            >
+              Restore sample
+            </Button>
+          </>
+        }
       >
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={() => setConfirmRestore(false)}>
-            Keep my ledger
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              restore();
-              setConfirmRestore(false);
-            }}
-          >
-            Restore sample
-          </Button>
-        </div>
+        {null}
       </Modal>
       <Toaster
         position="bottom-center"
         toastOptions={{
           style: {
-            background: "var(--color-primary)",
-            color: "var(--color-primary-fg)",
-            border: "none",
+            background: "var(--color-rail)",
+            color: "var(--color-rail-fg)",
+            border: "1px solid color-mix(in oklab, var(--color-rail-fg) 16%, transparent)",
           },
         }}
       />

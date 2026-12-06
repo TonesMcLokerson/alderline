@@ -14,9 +14,10 @@ export const Route = createRootRoute({
       { title: APP_NAME },
       {
         name: "description",
-        content: "Alderline is the River Works CMMS for assets, break-fix work, preventive maintenance, and lifecycle.",
+        content:
+          "Alderline is the River Works CMMS for assets, break-fix work, preventive maintenance, and lifecycle.",
       },
-      { name: "theme-color", content: "#1e3344" },
+      { name: "theme-color", content: "#121c24" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },

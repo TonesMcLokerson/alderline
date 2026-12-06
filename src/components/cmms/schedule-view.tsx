@@ -2,10 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { PageIntro, Panel } from "@/components/cmms/bits";
+import { EmptyNote, PageIntro } from "@/components/cmms/bits";
 import { dueLabel, hoursLabel, prettyDate, todayISO, addDaysISO } from "@/lib/cmms/format";
 import { openPlanWork, useCmms } from "@/lib/cmms/store";
 import type { PmPlan } from "@/lib/cmms/types";
+import { cn } from "@/lib/utils";
 
 export function ScheduleView() {
   const plans = useCmms((s) => s.plans);
@@ -22,7 +23,11 @@ export function ScheduleView() {
   const weekEnd = addDaysISO(today, 7);
   const groups = [
     { id: "overdue", title: "Overdue", items: sorted.filter((p) => p.nextDue < today) },
-    { id: "week", title: "Next 7 days", items: sorted.filter((p) => p.nextDue >= today && p.nextDue <= weekEnd) },
+    {
+      id: "week",
+      title: "Next 7 days",
+      items: sorted.filter((p) => p.nextDue >= today && p.nextDue <= weekEnd),
+    },
     { id: "later", title: "Later", items: sorted.filter((p) => p.nextDue > weekEnd) },
   ];
 
@@ -33,32 +38,43 @@ export function ScheduleView() {
         title="What the plan says is due"
         lede="Release a plan into a work order when the crew can take it. The next date moves when that order is closed."
       />
-      <div className="grid gap-4">
+      <div className="grid gap-6">
         {groups.map((group) => (
           <section key={group.id}>
-            <h2 className="text-base font-semibold">
-              {group.title}
-              <span className="ml-2 font-mono text-sm font-normal text-muted tabular-nums">{group.items.length}</span>
+            <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide uppercase">
+              <span className={group.id === "overdue" ? "text-danger" : "text-fg"}>
+                {group.title}
+              </span>
+              <span className="font-mono text-xs font-normal text-muted tabular-nums">
+                {group.items.length}
+              </span>
             </h2>
-            <div className="mt-3 grid gap-3">
-              {group.items.map((plan) => (
-                <PlanRow
-                  key={plan.id}
-                  plan={plan}
-                  today={today}
-                  assetTag={assets.find((a) => a.id === plan.assetId)?.tag ?? plan.assetId}
-                  assetName={assets.find((a) => a.id === plan.assetId)?.name ?? ""}
-                  openId={openPlanWork(plan.id, workOrders)?.id}
-                  openNumber={openPlanWork(plan.id, workOrders)?.number}
-                  onRelease={() => {
-                    const id = release(plan.id);
-                    const number = useCmms.getState().workOrders.find((wo) => wo.id === id)?.number;
-                    toast(number ? `Released ${number}` : "Already on the board");
-                  }}
-                />
-              ))}
-              {group.items.length === 0 ? <p className="text-sm text-muted">Nothing in this window.</p> : null}
-            </div>
+            {group.items.length === 0 ? (
+              <div className="mt-3">
+                <EmptyNote>Nothing in this window.</EmptyNote>
+              </div>
+            ) : (
+              <div className="mt-3 overflow-hidden rounded-lg border border-border bg-surface shadow-panel">
+                {group.items.map((plan) => (
+                  <PlanRow
+                    key={plan.id}
+                    plan={plan}
+                    today={today}
+                    assetTag={assets.find((a) => a.id === plan.assetId)?.tag ?? plan.assetId}
+                    assetName={assets.find((a) => a.id === plan.assetId)?.name ?? ""}
+                    openId={openPlanWork(plan.id, workOrders)?.id}
+                    openNumber={openPlanWork(plan.id, workOrders)?.number}
+                    onRelease={() => {
+                      const id = release(plan.id);
+                      const number = useCmms
+                        .getState()
+                        .workOrders.find((wo) => wo.id === id)?.number;
+                      toast(number ? `Released ${number}` : "Already on the board");
+                    }}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         ))}
       </div>
@@ -85,26 +101,38 @@ function PlanRow({
 }) {
   const overdue = plan.nextDue < today;
   return (
-    <Panel className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-b-0">
       <div className="min-w-0">
-        <p className="font-medium">{plan.title}</p>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <p className="font-medium">{plan.title}</p>
+          <p className={cn("text-sm", overdue ? "font-medium text-danger" : "text-muted")}>
+            {dueLabel(plan.nextDue, today)}
+          </p>
+        </div>
         <p className="mt-1 text-sm text-muted">
-          <Link to="/assets/$assetId" params={{ assetId: plan.assetId }} className="text-fg hover:underline">
-            {assetTag} · {assetName}
+          <Link
+            to="/assets/$assetId"
+            params={{ assetId: plan.assetId }}
+            className="text-fg hover:text-primary hover:underline"
+          >
+            <span className="font-mono">{assetTag}</span>
+            {assetName ? ` · ${assetName}` : ""}
           </Link>
-        </p>
-        <p className={`mt-1 text-sm ${overdue ? "text-danger" : "text-muted"}`}>
-          {dueLabel(plan.nextDue, today)} · {prettyDate(plan.nextDue)} · {plan.trade} · {hoursLabel(plan.estimatedHours)}
+          <span>
+            {" "}
+            · {plan.trade} · {hoursLabel(plan.estimatedHours)} · {prettyDate(plan.nextDue)}
+          </span>
         </p>
       </div>
       {openId ? (
-        <p className="text-sm text-muted">{openNumber} is already open</p>
+        <p className="rounded-md bg-surface-2 px-3 py-2 text-sm text-muted">
+          {openNumber} is already open
+        </p>
       ) : (
         <Button variant={overdue ? "primary" : "secondary"} onClick={onRelease}>
           Release order
         </Button>
       )}
-    </Panel>
+    </div>
   );
 }
-

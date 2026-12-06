@@ -1,6 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { AssetBadge, PageIntro, Panel, RecBadge } from "@/components/cmms/bits";
+import {
+  AssetBadge,
+  ClassMark,
+  EmptyNote,
+  MiniMeter,
+  PageIntro,
+  RecBadge,
+  Segmented,
+  Stat,
+  tdClass,
+  thClass,
+} from "@/components/cmms/bits";
+import { conditionTone, lifeTone } from "@/lib/cmms/bands";
 import { money, num, prettyDate, todayISO } from "@/lib/cmms/format";
 import { ageYears, assetSpend, lifePct, recommendation } from "@/lib/cmms/metrics";
 import { useCmms } from "@/lib/cmms/store";
@@ -50,73 +62,78 @@ export function LifecycleView() {
         lede="A call from age against design life and the condition index. Replace under 45 condition or past design life. Plan replace under 60 or past 85% of life."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Panel>
-          <p className="text-sm text-muted">Replace now</p>
-          <p className="mt-2 font-mono text-2xl tabular-nums">{counts.Replace}</p>
-        </Panel>
-        <Panel>
-          <p className="text-sm text-muted">On the capital list</p>
-          <p className="mt-2 font-mono text-2xl tabular-nums">{counts["Plan replace"]}</p>
-        </Panel>
-        <Panel>
-          <p className="text-sm text-muted">Watch</p>
-          <p className="mt-2 font-mono text-2xl tabular-nums">{counts.Watch}</p>
-        </Panel>
-        <Panel>
-          <p className="text-sm text-muted">Replacement exposure</p>
-          <p className="mt-2 font-mono text-2xl tabular-nums">{money(exposure)}</p>
-          <p className="mt-1 text-xs text-muted">Replace plus plan-replace assets</p>
-        </Panel>
+        <Stat
+          label="Replace now"
+          value={String(counts.Replace)}
+          tone={counts.Replace > 0 ? "danger" : "good"}
+        />
+        <Stat
+          label="On the capital list"
+          value={String(counts["Plan replace"])}
+          tone={counts["Plan replace"] > 0 ? "warn" : "neutral"}
+        />
+        <Stat label="Watch" value={String(counts.Watch)} tone="info" />
+        <Stat
+          label="Replacement exposure"
+          value={money(exposure)}
+          detail="Replace plus plan-replace assets"
+        />
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        {FILTERS.map((item) => (
-          <button
-            key={item}
-            type="button"
-            aria-pressed={filter === item}
-            onClick={() => setFilter(item)}
-            className={cn(
-              "min-h-11 rounded-full border px-3 text-sm font-medium",
-              filter === item ? "border-primary bg-primary text-primary-fg" : "border-border bg-surface text-fg",
-            )}
-          >
-            {item}
-          </button>
-        ))}
+      <div className="mt-4">
+        <Segmented
+          label="Lifecycle call"
+          value={filter}
+          onChange={setFilter}
+          options={FILTERS.map((item) => ({ id: item, label: item }))}
+        />
       </div>
 
-      <div className="mt-4 hidden overflow-hidden rounded-xl border border-border bg-surface md:block">
+      <div className="mt-4 hidden overflow-x-auto rounded-lg border border-border bg-surface shadow-panel xl:block">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Lifecycle watchlist</caption>
-          <thead className="border-b border-border text-muted">
+          <thead>
             <tr>
-              <th className="px-4 py-3 font-medium">Asset</th>
-              <th className="px-3 py-3 font-medium">Installed</th>
-              <th className="px-3 py-3 font-medium">Age</th>
-              <th className="px-3 py-3 font-medium">Life used</th>
-              <th className="px-3 py-3 font-medium">Condition</th>
-              <th className="px-3 py-3 font-medium">Spend</th>
-              <th className="px-3 py-3 font-medium">Replace</th>
-              <th className="px-4 py-3 font-medium">Call</th>
+              <th className={cn(thClass, "px-4")}>Asset</th>
+              <th className={thClass}>Installed</th>
+              <th className={cn(thClass, "text-right")}>Age</th>
+              <th className={cn(thClass, "text-right")}>Life used</th>
+              <th className={cn(thClass, "text-right")}>Condition</th>
+              <th className={cn(thClass, "text-right")}>Spend</th>
+              <th className={cn(thClass, "text-right")}>Replace</th>
+              <th className={cn(thClass, "px-4")}>Call</th>
             </tr>
           </thead>
           <tbody>
             {shown.map((row) => (
-              <tr key={row.asset.id} className="border-b border-border last:border-0">
-                <td className="px-4 py-3">
-                  <Link to="/assets/$assetId" params={{ assetId: row.asset.id }} className="font-medium hover:underline">
+              <tr key={row.asset.id} className="hover:bg-surface-2/80">
+                <td className={cn(tdClass, "px-4")}>
+                  <Link
+                    to="/assets/$assetId"
+                    params={{ assetId: row.asset.id }}
+                    className="font-mono text-sm font-medium tracking-tight hover:text-primary"
+                  >
                     {row.asset.tag}
                   </Link>
                   <p className="text-muted">{row.asset.name}</p>
                 </td>
-                <td className="px-3 py-3">{prettyDate(row.asset.installed)}</td>
-                <td className="px-3 py-3 font-mono tabular-nums">{num(row.age, 1)} y</td>
-                <td className="px-3 py-3 font-mono tabular-nums">{Math.round(row.life)}%</td>
-                <td className="px-3 py-3 font-mono tabular-nums">{row.asset.condition}</td>
-                <td className="px-3 py-3 font-mono tabular-nums">{money(row.spend)}</td>
-                <td className="px-3 py-3 font-mono tabular-nums">{money(row.asset.replacementCost)}</td>
-                <td className="px-4 py-3">
+                <td className={tdClass}>{prettyDate(row.asset.installed)}</td>
+                <td className={cn(tdClass, "text-right font-mono tabular-nums")}>
+                  {num(row.age, 1)} y
+                </td>
+                <td className={cn(tdClass, "text-right")}>
+                  <MiniMeter value={row.life} tone={lifeTone(row.life)} />
+                </td>
+                <td className={cn(tdClass, "text-right font-mono tabular-nums")}>
+                  <span className={conditionText(row.asset.condition)}>{row.asset.condition}</span>
+                </td>
+                <td className={cn(tdClass, "text-right font-mono tabular-nums")}>
+                  {money(row.spend)}
+                </td>
+                <td className={cn(tdClass, "text-right font-mono tabular-nums")}>
+                  {money(row.asset.replacementCost)}
+                </td>
+                <td className={cn(tdClass, "px-4")}>
                   <RecBadge value={row.call} />
                 </td>
               </tr>
@@ -125,12 +142,19 @@ export function LifecycleView() {
         </table>
       </div>
 
-      <ul className="mt-4 grid gap-3 md:hidden">
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:hidden">
         {shown.map((row) => (
-          <li key={row.asset.id} className="rounded-xl border border-border bg-surface p-4">
+          <li
+            key={row.asset.id}
+            className="rounded-lg border border-border bg-surface p-4 shadow-panel"
+          >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <Link to="/assets/$assetId" params={{ assetId: row.asset.id }} className="font-semibold">
+                <Link
+                  to="/assets/$assetId"
+                  params={{ assetId: row.asset.id }}
+                  className="font-mono text-sm font-semibold"
+                >
                   {row.asset.tag}
                 </Link>
                 <p className="text-sm text-muted">{row.asset.name}</p>
@@ -138,15 +162,29 @@ export function LifecycleView() {
               <RecBadge value={row.call} />
             </div>
             <p className="mt-2 text-sm text-muted">
-              {Math.round(row.life)}% of life · condition {row.asset.condition} · {money(row.asset.replacementCost)}
+              {Math.round(row.life)}% of life · condition {row.asset.condition} ·{" "}
+              {money(row.asset.replacementCost)}
             </p>
-            <div className="mt-2">
+            <div className="mt-2 flex items-center gap-2">
+              <ClassMark value={row.asset.criticality} />
               <AssetBadge status={row.asset.status} />
             </div>
           </li>
         ))}
       </ul>
-      {shown.length === 0 ? <p className="mt-6 text-sm text-muted">No assets in this call.</p> : null}
+      {shown.length === 0 ? (
+        <div className="mt-4">
+          <EmptyNote>No assets in this call.</EmptyNote>
+        </div>
+      ) : null}
     </div>
   );
+}
+
+function conditionText(value: number) {
+  const tone = conditionTone(value);
+  if (tone === "danger") return "text-danger";
+  if (tone === "warn") return "text-warn";
+  if (tone === "good") return "text-good";
+  return "text-fg";
 }

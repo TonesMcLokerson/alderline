@@ -26,7 +26,13 @@ export function DowntimeChartImpl({ data }: { data: AreaHours[] }) {
               fontSize: 13,
             }}
           />
-          <Bar dataKey="hours" fill="var(--color-primary)" radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false}>
+          <Bar
+            dataKey="hours"
+            fill="var(--color-primary)"
+            radius={[0, 3, 3, 0]}
+            barSize={14}
+            isAnimationActive={false}
+          >
             <LabelList dataKey="hours" position="right" fill="var(--color-muted)" fontSize={12} />
           </Bar>
         </BarChart>
